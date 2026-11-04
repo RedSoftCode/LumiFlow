@@ -29,8 +29,10 @@ jobs:
       - name: Linux dependencies
         if: startsWith(matrix.os, 'ubuntu')
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev \
+          # The default Azure mirror is sometimes very slow: use the main Ubuntu servers instead
+          sudo sed -i 's|mirror+file:/etc/apt/apt-mirrors.txt|http://archive.ubuntu.com/ubuntu/|' /etc/apt/sources.list.d/ubuntu.sources || true
+          sudo apt-get update -o Acquire::Retries=5
+          sudo apt-get install -y --no-install-recommends -o Acquire::Retries=5 libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev \
             patchelf libxdo-dev libssl-dev libpipewire-0.3-dev libspa-0.2-dev libgbm-dev \
             libclang-dev libdrm-dev libegl-dev libxcb1-dev libxcb-shm0-dev libxcb-randr0-dev \
             libxcb-xfixes0-dev libdbus-1-dev pkg-config
@@ -53,3 +55,4 @@ jobs:
           releaseName: "Lumiflow ${{ github.ref_name }}"
           releaseDraft: true
           prerelease: false
+          uploadWorkflowArtifacts: true
