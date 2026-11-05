@@ -1,0 +1,113 @@
+//! User settings. Field names match the Python version's `config.json`, so both read the same file.
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Settings {
+    pub driver: String,
+    pub ip: String,
+    /// 0 = the driver's default LED count
+    pub leds: u32,
+    /// left, top, right, bottom (relative proportions)
+    pub layout: [u32; 4],
+    /// thickness of the screen border that is analysed (0.05-0.5)
+    pub depth: f32,
+    pub reverse: bool,
+    pub rotate: u32,
+    pub fps: f32,
+    /// release smoothing: 1 = none, lower = softer
+    pub smooth: f32,
+    /// speed when a zone gets brighter
+    pub attack: f32,
+    pub saturation: f32,
+    pub gain: f32,
+    pub brightness: f32,
+    /// black level 0-60 (0 = off): dark scenes stay dark
+    pub black: f32,
+    /// 0.5-3, 1 = neutral
+    pub gamma: f32,
+    /// -1 cool .. +1 warm, 0 = neutral
+    pub warmth: f32,
+    /// one color for the whole strip
+    pub single: bool,
+    pub off_on_exit: bool,
+    /// start syncing when the app opens
+    pub autostart: bool,
+    pub preset: String,
+    /// "" = follow the system
+    pub lang: String,
+    /// what the window's close button does: ask | hide | quit
+    pub close_action: String,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings {
+            driver: "govee".into(),
+            ip: String::new(),
+            leds: 0,
+            layout: [3, 5, 3, 4],
+            depth: 0.15,
+            reverse: false,
+            rotate: 0,
+            fps: 60.0,
+            smooth: 1.0,
+            attack: 0.85,
+            saturation: 1.3,
+            gain: 1.0,
+            brightness: 100.0,
+            black: 0.0,
+            gamma: 1.0,
+            warmth: 0.0,
+            single: false,
+            off_on_exit: false,
+            autostart: false,
+            preset: "responsive".into(),
+            lang: String::new(),
+            close_action: "ask".into(),
+        }
+    }
+}
+
+/// (name, smooth, attack, fps)
+pub const PRESETS: [(&str, f32, f32, f32); 3] = [
+    ("responsive", 1.0, 1.0, 60.0),
+    ("balanced", 0.7, 0.9, 40.0),
+    ("soft", 0.35, 0.6, 30.0),
+];
+
+impl Settings {
+    /// Force every value into its sane range (after loading a file or receiving UI input).
+    pub fn clamp(&mut self) {
+        self.fps = self.fps.clamp(1.0, 240.0);
+        self.smooth = self.smooth.clamp(0.05, 1.0);
+        self.attack = self.attack.clamp(0.05, 1.0);
+        self.saturation = self.saturation.clamp(0.0, 3.0);
+        self.gain = self.gain.clamp(0.1, 3.0);
+        self.brightness = self.brightness.clamp(1.0, 100.0);
+        self.black = self.black.clamp(0.0, 60.0);
+        self.gamma = self.gamma.clamp(0.5, 3.0);
+        self.warmth = self.warmth.clamp(-1.0, 1.0);
+        self.depth = self.depth.clamp(0.05, 0.5);
+        self.leds = self.leds.min(1000);
+        self.rotate = self.rotate.min(1000);
+        if self.layout.iter().sum::<u32>() == 0 {
+            self.layout = [3, 5, 3, 4];
+        }
+        if !matches!(self.close_action.as_str(), "ask" | "hide" | "quit") {
+            self.close_action = "ask".into();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn clamp_fixes_bad_values() {
+        let mut s = Settings { fps: 9999.0, brightness: 0.0, layout: [0; 4], close_action: "x".into(), ..Default::default() };
+        s.clamp();
+        assert_eq!((s.fps, s.brightness), (240.0, 1.0));
+        assert_eq!(s.layout, [3, 5, 3, 4]);
+        assert_eq!(s.close_action, "ask");
+    }
+}

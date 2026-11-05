@@ -1,0 +1,20 @@
+[package]
+name = "lumiflow-app"
+version = "0.2.0"
+edition = "2021"
+description = "Lumiflow: ambient screen lighting for network LED strips"
+license = "MIT"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+serde_json = "1"
+lumiflow-core = { path = "../../core" }
+
+# Screen capture: Wayland (xdg-desktop-portal + PipeWire) on Linux through scap.
+# TODO Windows: scap 0.0.8 does not compile against current windows-capture releases, so the
+# Windows build has no capture yet (see src/capture.rs).
+[target.'cfg(target_os = "linux")'.dependencies]
+scap = "=0.0.8"

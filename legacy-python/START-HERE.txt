@@ -1,0 +1,31 @@
+LUMIFLOW - INSTALLATION EN 3 ÉTAPES / 3-STEP INSTALL
+=====================================================
+
+FRANÇAIS
+  1. Extrais ce dossier où tu veux (clic droit > « Extraire ici »).
+  2. Ouvre le dossier, fais un clic droit dans une zone vide
+     > « Ouvrir un terminal ici » (ou « Open Terminal Here »).
+  3. Tape cette commande puis appuie sur Entrée :
+
+         bash install.sh
+
+     L'installateur te guide : il vérifie ton système, installe ce qui manque
+     (ton mot de passe peut être demandé), puis ajoute « Lumiflow » à ton menu
+     des applications. Réponds simplement « O » (oui) aux questions.
+
+  Pour désinstaller :  bash uninstall.sh
+
+ENGLISH
+  1. Extract this folder anywhere (right-click > "Extract here").
+  2. Open the folder, right-click an empty area > "Open Terminal Here".
+  3. Type this command and press Enter:
+
+         bash install.sh
+
+     The installer guides you: it checks your system, installs what is missing
+     (your password may be asked), then adds "Lumiflow" to your applications menu.
+     Just answer "Y" (yes) to the questions.
+
+  To uninstall:  bash uninstall.sh
+
+Works on Fedora / Bazzite / Silverblue, Ubuntu / Debian / Linux Mint, Arch / Manjaro and openSUSE.

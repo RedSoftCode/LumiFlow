@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Lumiflow
+GenericName=Ambient screen lighting
+Comment=Sync your LED strip with your screen
+Comment[fr]=Synchronise ta bande LED avec ton écran
+Exec=@BIN@
+Icon=@ICON@
+Terminal=false
+Categories=Utility;AudioVideo;
+Keywords=ambilight;led;lights;govee;wled;
+StartupWMClass=lumiflow
