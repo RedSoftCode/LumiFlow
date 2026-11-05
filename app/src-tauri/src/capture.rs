@@ -27,13 +27,6 @@ mod imp {
     }
 
     impl FrameSource for ScapSource {
-        fn configure(&mut self, fps: f32) {
-            // ask the portal for no more than we use (and never above 60)
-            let fps = fps.clamp(1.0, 60.0);
-            self.fps = fps.round() as u32;
-            self.min_gap = Duration::from_secs_f32(1.0 / fps);
-        }
-
         fn start(&mut self) -> Result<(), String> {
             Err("screen capture is not available on this system yet".into())
         }
@@ -70,6 +63,13 @@ mod imp {
     unsafe impl Send for ScapSource {}
 
     impl FrameSource for ScapSource {
+        fn configure(&mut self, fps: f32) {
+            // ask the portal for no more than we use (and never above 60)
+            let fps = fps.clamp(1.0, 60.0);
+            self.fps = fps.round() as u32;
+            self.min_gap = Duration::from_secs_f32(1.0 / fps);
+        }
+
         fn start(&mut self) -> Result<(), String> {
             if !scap::is_supported() {
                 return Err("screen capture is not supported on this system".into());
