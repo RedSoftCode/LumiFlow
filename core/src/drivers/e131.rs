@@ -33,12 +33,21 @@ impl E131Driver {
 
     pub fn with_target(target: String) -> Self {
         // A per-run sender id: mixes the clock and the process id (no random-number crate needed)
-        let t = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+        let t = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
         let mut cid = [0u8; 16];
         cid[..8].copy_from_slice(&(t as u64).to_be_bytes());
         cid[8..12].copy_from_slice(&std::process::id().to_be_bytes());
         cid[12..].copy_from_slice(b"LUMI");
-        E131Driver { sock: socket().ok(), target, cid, seq: 0, first_universe: 1 }
+        E131Driver {
+            sock: socket().ok(),
+            target,
+            cid,
+            seq: 0,
+            first_universe: 1,
+        }
     }
 
     /// One E1.31 data packet (lengths as in the spec: 512 channels -> 0x726E / 0x7258 / 0x720B).
@@ -81,7 +90,10 @@ impl Driver for E131Driver {
     }
 
     fn send(&mut self, colors: &[Led]) -> io::Result<()> {
-        let sock = self.sock.as_ref().ok_or_else(|| io::Error::new(io::ErrorKind::Other, "no network socket"))?;
+        let sock = self
+            .sock
+            .as_ref()
+            .ok_or_else(|| io::Error::other("no network socket"))?;
         self.seq = self.seq.wrapping_add(1);
         for (i, chunk) in colors.chunks(LEDS_PER_UNIVERSE).enumerate() {
             let dmx: Vec<u8> = chunk.iter().flatten().copied().collect();

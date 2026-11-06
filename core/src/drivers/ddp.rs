@@ -30,7 +30,11 @@ impl DdpDriver {
     }
 
     pub fn with_target(target: String) -> Self {
-        DdpDriver { sock: socket().ok(), target, seq: 0 }
+        DdpDriver {
+            sock: socket().ok(),
+            target,
+            seq: 0,
+        }
     }
 
     /// Split the pixel data in DDP packets (10-byte header: flags, sequence, type, id, offset, length).
@@ -58,7 +62,10 @@ impl Driver for DdpDriver {
     }
 
     fn send(&mut self, colors: &[Led]) -> io::Result<()> {
-        let sock = self.sock.as_ref().ok_or_else(|| io::Error::new(io::ErrorKind::Other, "no network socket"))?;
+        let sock = self
+            .sock
+            .as_ref()
+            .ok_or_else(|| io::Error::other("no network socket"))?;
         self.seq = self.seq % 15 + 1;
         for pkt in Self::packets(colors, self.seq) {
             sock.send_to(&pkt, &self.target)?;
@@ -73,7 +80,7 @@ mod tests {
 
     #[test]
     fn header_matches_the_python_version() {
-        let pkts = DdpDriver::packets(&vec![[1, 2, 3]; 10], 3);
+        let pkts = DdpDriver::packets(&[[1, 2, 3]; 10], 3);
         assert_eq!(pkts.len(), 1);
         assert_eq!(&pkts[0][..10], &[0x41, 3, 0x01, 0x01, 0, 0, 0, 0, 0, 30]);
         assert_eq!(&pkts[0][10..13], &[1, 2, 3]);
@@ -85,7 +92,10 @@ mod tests {
         assert_eq!(pkts.len(), 2);
         assert_eq!(pkts[0][0] & 1, 0);
         assert_eq!(pkts[1][0] & 1, 1);
-        assert_eq!(u32::from_be_bytes([pkts[1][4], pkts[1][5], pkts[1][6], pkts[1][7]]), 1440);
+        assert_eq!(
+            u32::from_be_bytes([pkts[1][4], pkts[1][5], pkts[1][6], pkts[1][7]]),
+            1440
+        );
         assert_eq!(pkts[0].len() - 10, 1440);
         assert_eq!(pkts[1].len() - 10, 360);
     }

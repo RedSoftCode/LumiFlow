@@ -62,7 +62,11 @@ pub struct Look {
 
 impl Default for Look {
     fn default() -> Self {
-        Look { black: 0.0, gamma: 1.0, warmth: 0.0 }
+        Look {
+            black: 0.0,
+            gamma: 1.0,
+            warmth: 0.0,
+        }
     }
 }
 
@@ -112,7 +116,11 @@ pub fn smooth_step(cur: &[Rgbf], targets: &[Rgbf], release: f32, attack: f32) ->
             if luminance(*t) > luminance(*c) + 2.0 {
                 k = k.max(attack);
             }
-            [c[0] + k * (t[0] - c[0]), c[1] + k * (t[1] - c[1]), c[2] + k * (t[2] - c[2])]
+            [
+                c[0] + k * (t[0] - c[0]),
+                c[1] + k * (t[1] - c[1]),
+                c[2] + k * (t[2] - c[2]),
+            ]
         })
         .collect()
 }
@@ -172,21 +180,35 @@ mod tests {
 
     #[test]
     fn black_level_kills_dark_and_keeps_white() {
-        let l = Look { black: 20.0, ..Look::default() };
+        let l = Look {
+            black: 20.0,
+            ..Look::default()
+        };
         assert_eq!(l.apply([10.0, 20.0, 0.0]), [0.0, 0.0, 0.0]);
         assert!((l.apply([255.0; 3])[0] - 255.0).abs() < 0.01);
     }
 
     #[test]
     fn gamma_darkens_midtones() {
-        let l = Look { gamma: 2.0, ..Look::default() };
+        let l = Look {
+            gamma: 2.0,
+            ..Look::default()
+        };
         assert!((l.apply([127.5; 3])[0] - 63.75).abs() < 0.1);
     }
 
     #[test]
     fn warmth_moves_blue_and_red_in_opposite_directions() {
-        let warm = Look { warmth: 1.0, ..Look::default() }.apply([200.0; 3]);
-        let cool = Look { warmth: -1.0, ..Look::default() }.apply([200.0; 3]);
+        let warm = Look {
+            warmth: 1.0,
+            ..Look::default()
+        }
+        .apply([200.0; 3]);
+        let cool = Look {
+            warmth: -1.0,
+            ..Look::default()
+        }
+        .apply([200.0; 3]);
         assert!(warm[2] < warm[0] && cool[0] < cool[2]);
     }
 

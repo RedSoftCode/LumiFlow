@@ -29,7 +29,12 @@ impl ArtNetDriver {
     }
 
     pub fn with_target(target: String) -> Self {
-        ArtNetDriver { sock: socket().ok(), target, seq: 0, first_universe: 0 }
+        ArtNetDriver {
+            sock: socket().ok(),
+            target,
+            seq: 0,
+            first_universe: 0,
+        }
     }
 
     pub fn packet(universe: u16, dmx: &[u8], seq: u8) -> Vec<u8> {
@@ -55,11 +60,17 @@ impl Driver for ArtNetDriver {
     }
 
     fn send(&mut self, colors: &[Led]) -> io::Result<()> {
-        let sock = self.sock.as_ref().ok_or_else(|| io::Error::new(io::ErrorKind::Other, "no network socket"))?;
+        let sock = self
+            .sock
+            .as_ref()
+            .ok_or_else(|| io::Error::other("no network socket"))?;
         self.seq = self.seq % 255 + 1;
         for (i, chunk) in colors.chunks(LEDS_PER_UNIVERSE).enumerate() {
             let dmx: Vec<u8> = chunk.iter().flatten().copied().collect();
-            sock.send_to(&Self::packet(self.first_universe + i as u16, &dmx, self.seq), &self.target)?;
+            sock.send_to(
+                &Self::packet(self.first_universe + i as u16, &dmx, self.seq),
+                &self.target,
+            )?;
         }
         Ok(())
     }

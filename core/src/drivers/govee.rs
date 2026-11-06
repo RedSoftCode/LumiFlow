@@ -35,7 +35,10 @@ impl GoveeDriver {
     }
 
     pub fn with_target(target: String) -> Self {
-        GoveeDriver { sock: socket().ok(), target }
+        GoveeDriver {
+            sock: socket().ok(),
+            target,
+        }
     }
 
     pub fn packet(command: u8, data: &[u8]) -> Vec<u8> {
@@ -47,7 +50,10 @@ impl GoveeDriver {
     }
 
     fn send_raw(&self, text: &str) -> io::Result<()> {
-        let sock = self.sock.as_ref().ok_or_else(|| io::Error::new(io::ErrorKind::Other, "no network socket"))?;
+        let sock = self
+            .sock
+            .as_ref()
+            .ok_or_else(|| io::Error::other("no network socket"))?;
         sock.send_to(text.as_bytes(), &self.target).map(|_| ())
     }
 
@@ -92,14 +98,20 @@ impl Driver for GoveeDriver {
 
     fn send(&mut self, colors: &[Led]) -> io::Result<()> {
         if colors.len() > PACKET_MAX {
-            return Err(io::Error::new(io::ErrorKind::InvalidInput, "too many colors for one Govee packet"));
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "too many colors for one Govee packet",
+            ));
         }
         let pt = b64::encode(&Self::segments_packet(colors));
         self.send_raw(&Self::json("razer", &format!("{{\"pt\":\"{pt}\"}}")))
     }
 
     fn send_single(&mut self, c: Led) -> Option<io::Result<()>> {
-        let data = format!("{{\"color\":{{\"r\":{},\"g\":{},\"b\":{}}},\"colorTemInKelvin\":0}}", c[0], c[1], c[2]);
+        let data = format!(
+            "{{\"color\":{{\"r\":{},\"g\":{},\"b\":{}}},\"colorTemInKelvin\":0}}",
+            c[0], c[1], c[2]
+        );
         Some(self.send_raw(&Self::json("colorwc", &data)))
     }
 
@@ -132,7 +144,10 @@ mod tests {
         assert_eq!(&pkt[..4], &[0xBB, 0x00, 8, 0xB0]); // len = 2 header bytes + 6 color bytes
         assert_eq!(&pkt[4..6], &[0, 2]); // no gradient, 2 colors
         assert_eq!(&pkt[6..12], &[1, 2, 3, 4, 5, 6]);
-        assert_eq!(*pkt.last().unwrap(), pkt[..pkt.len() - 1].iter().fold(0, |a, b| a ^ b));
+        assert_eq!(
+            *pkt.last().unwrap(),
+            pkt[..pkt.len() - 1].iter().fold(0, |a, b| a ^ b)
+        );
     }
 
     #[test]

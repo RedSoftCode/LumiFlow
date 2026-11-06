@@ -330,8 +330,6 @@ async function poll() {
     if (!loaded) {
       S = data.settings; drivers = data.drivers; presets = data.presets;
       L = S.lang || ((navigator.language || "en").toLowerCase().startsWith("fr") ? "fr" : "en");
-      $("version").textContent = "v" + data.version;
-      $("about-version").textContent = "v" + data.version;
       loaded = true;
       let page = "sync";
       try { page = localStorage.getItem("lumiflow.page") || "sync"; } catch (e) {}
@@ -339,6 +337,8 @@ async function poll() {
       renderStatic();
       if (data.state.v === "error" && data.state.code === "no_ip") showPage("strip");
     }
+    const ver = "v" + data.version + (data.backend ? " · " + data.backend : "");
+    if ($("version").textContent !== ver) { $("version").textContent = ver; $("about-version").textContent = ver; }
     renderStatus();
     renderPreviews();
     if (data.ask_close && $("modal").hidden) $("modal").hidden = false;

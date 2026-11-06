@@ -53,7 +53,14 @@ fn portal() -> Result<(u32, std::os::fd::OwnedFd), String> {
         let proxy = Screencast::new().await.map_err(|e| e.to_string())?;
         let session = proxy.create_session().await.map_err(|e| e.to_string())?;
         proxy
-            .select_sources(&session, CursorMode::Hidden, SourceType::Monitor.into(), false, None, PersistMode::DoNot)
+            .select_sources(
+                &session,
+                CursorMode::Hidden,
+                SourceType::Monitor.into(),
+                false,
+                None,
+                PersistMode::DoNot,
+            )
             .await
             .map_err(|e| e.to_string())?;
         let streams = proxy
@@ -62,8 +69,15 @@ fn portal() -> Result<(u32, std::os::fd::OwnedFd), String> {
             .map_err(|e| e.to_string())?
             .response()
             .map_err(|e| e.to_string())?;
-        let node = streams.streams().first().ok_or("no screen was shared")?.pipe_wire_node_id();
-        let fd = proxy.open_pipe_wire_remote(&session).await.map_err(|e| e.to_string())?;
+        let node = streams
+            .streams()
+            .first()
+            .ok_or("no screen was shared")?
+            .pipe_wire_node_id();
+        let fd = proxy
+            .open_pipe_wire_remote(&session)
+            .await
+            .map_err(|e| e.to_string())?;
         // the session must stay alive while we capture: leak it on purpose (one per run)
         std::mem::forget(session);
         Ok((node, fd))
@@ -77,7 +91,14 @@ struct Ud {
     slot: Shared,
 }
 
-fn run_loop(node: u32, fd: std::os::fd::OwnedFd, min_gap: Duration, slot: Shared, quit_rx: pw::channel::Receiver<()>, ready: std::sync::mpsc::Sender<Result<(), String>>) {
+fn run_loop(
+    node: u32,
+    fd: std::os::fd::OwnedFd,
+    min_gap: Duration,
+    slot: Shared,
+    quit_rx: pw::channel::Receiver<()>,
+    ready: std::sync::mpsc::Sender<Result<(), String>>,
+) {
     let slot_err = slot.clone();
     let go = move || -> Result<(), String> {
         pw::init();
@@ -98,7 +119,12 @@ fn run_loop(node: u32, fd: std::os::fd::OwnedFd, min_gap: Duration, slot: Shared
         let ml = mainloop.clone();
         let _quit = quit_rx.attach(mainloop.loop_(), move |_| ml.quit());
 
-        let ud = Ud { info: Default::default(), min_gap, last: None, slot };
+        let ud = Ud {
+            info: Default::default(),
+            min_gap,
+            last: None,
+            slot,
+        };
         let _listener = stream
             .add_local_listener_with_user_data(ud)
             .param_changed(|_, ud, id, param| {
@@ -109,13 +135,21 @@ fn run_loop(node: u32, fd: std::os::fd::OwnedFd, min_gap: Duration, slot: Shared
                 let _ = ud.info.parse(param);
             })
             .process(|stream, ud| {
-                let Some(mut buffer) = stream.dequeue_buffer() else { return };
+                let Some(mut buffer) = stream.dequeue_buffer() else {
+                    return;
+                };
                 // Not due yet: give the buffer back untouched.
                 let now = Instant::now();
-                if ud.last.map_or(false, |t| now.duration_since(t) < ud.min_gap) {
+                if ud
+                    .last
+                    .map_or(false, |t| now.duration_since(t) < ud.min_gap)
+                {
                     return;
                 }
-                let (w, h) = (ud.info.size().width as usize, ud.info.size().height as usize);
+                let (w, h) = (
+                    ud.info.size().width as usize,
+                    ud.info.size().height as usize,
+                );
                 let off = match ud.info.format() {
                     VideoFormat::BGRx | VideoFormat::BGRA => [2, 1, 0],
                     VideoFormat::RGBx | VideoFormat::RGBA => [0, 1, 2],
@@ -145,8 +179,16 @@ fn run_loop(node: u32, fd: std::os::fd::OwnedFd, min_gap: Duration, slot: Shared
         let obj = spa::pod::object!(
             spa::utils::SpaTypes::ObjectParamFormat,
             spa::param::ParamType::EnumFormat,
-            spa::pod::property!(spa::param::format::FormatProperties::MediaType, Id, spa::param::format::MediaType::Video),
-            spa::pod::property!(spa::param::format::FormatProperties::MediaSubtype, Id, spa::param::format::MediaSubtype::Raw),
+            spa::pod::property!(
+                spa::param::format::FormatProperties::MediaType,
+                Id,
+                spa::param::format::MediaType::Video
+            ),
+            spa::pod::property!(
+                spa::param::format::FormatProperties::MediaSubtype,
+                Id,
+                spa::param::format::MediaSubtype::Raw
+            ),
             spa::pod::property!(
                 spa::param::format::FormatProperties::VideoFormat,
                 Choice,
@@ -161,10 +203,13 @@ fn run_loop(node: u32, fd: std::os::fd::OwnedFd, min_gap: Duration, slot: Shared
                 VideoFormat::xRGB
             ),
         );
-        let bytes: Vec<u8> = spa::pod::serialize::PodSerializer::serialize(Cursor::new(Vec::new()), &spa::pod::Value::Object(obj))
-            .map_err(|e| format!("{e:?}"))?
-            .0
-            .into_inner();
+        let bytes: Vec<u8> = spa::pod::serialize::PodSerializer::serialize(
+            Cursor::new(Vec::new()),
+            &spa::pod::Value::Object(obj),
+        )
+        .map_err(|e| format!("{e:?}"))?
+        .0
+        .into_inner();
         let mut params = [spa::pod::Pod::from_bytes(&bytes).ok_or("bad format pod")?];
         stream
             .connect(
@@ -197,7 +242,9 @@ impl FrameSource for PwSource {
         let (quit_tx, quit_rx) = pw::channel::channel::<()>();
         let (ready_tx, ready_rx) = std::sync::mpsc::channel();
         let (slot, gap) = (self.slot.clone(), self.min_gap);
-        self.thread = Some(thread::spawn(move || run_loop(node, fd, gap, slot, quit_rx, ready_tx)));
+        self.thread = Some(thread::spawn(move || {
+            run_loop(node, fd, gap, slot, quit_rx, ready_tx)
+        }));
         match ready_rx.recv_timeout(Duration::from_secs(10)) {
             Ok(Ok(())) => {
                 self.quit = Some(quit_tx);
@@ -218,6 +265,10 @@ impl FrameSource for PwSource {
             return Err(e);
         }
         Ok(g.frame.take())
+    }
+
+    fn backend(&self) -> &'static str {
+        "pipewire"
     }
 
     fn stop(&mut self) {

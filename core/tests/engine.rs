@@ -17,8 +17,17 @@ fn listener() -> (UdpSocket, String) {
 #[test]
 fn sync_streams_ddp_frames_and_reports_colors() {
     let (l, addr) = listener();
-    let settings = Settings { leds: 20, fps: 60.0, ..Default::default() };
-    let mut e = Engine::start(settings, Mode::Sync, Box::new(DdpDriver::with_target(addr)), Some(Box::new(FakeSource::new())));
+    let settings = Settings {
+        leds: 20,
+        fps: 30.0,
+        ..Default::default()
+    };
+    let mut e = Engine::start(
+        settings,
+        Mode::Sync,
+        Box::new(DdpDriver::with_target(addr)),
+        Some(Box::new(FakeSource::new())),
+    );
 
     let mut buf = [0u8; 2048];
     let n = l.recv(&mut buf).unwrap();
@@ -41,7 +50,12 @@ fn sync_streams_ddp_frames_and_reports_colors() {
 #[test]
 fn rainbow_test_sends_govee_segment_packets() {
     let (l, addr) = listener();
-    let mut e = Engine::start(Settings::default(), Mode::Rainbow, Box::new(GoveeDriver::with_target(addr)), None);
+    let mut e = Engine::start(
+        Settings::default(),
+        Mode::Rainbow,
+        Box::new(GoveeDriver::with_target(addr)),
+        None,
+    );
     // Govee start() sends 3x turn, brightness, then the "enable segments" packet, then colors
     let mut buf = [0u8; 2048];
     let mut seen_razer_colors = false;
@@ -73,7 +87,12 @@ impl FrameSource for Refusing {
 #[test]
 fn capture_refusal_is_reported_as_an_error() {
     let (_l, addr) = listener();
-    let mut e = Engine::start(Settings::default(), Mode::Sync, Box::new(DdpDriver::with_target(addr)), Some(Box::new(Refusing)));
+    let mut e = Engine::start(
+        Settings::default(),
+        Mode::Sync,
+        Box::new(DdpDriver::with_target(addr)),
+        Some(Box::new(Refusing)),
+    );
     for _ in 0..50 {
         if e.snapshot().state == "error" {
             break;
@@ -81,17 +100,33 @@ fn capture_refusal_is_reported_as_an_error() {
         sleep(Duration::from_millis(20));
     }
     let snap = e.snapshot();
-    assert_eq!((snap.state.as_str(), snap.code.as_str()), ("error", "capture_failed"));
+    assert_eq!(
+        (snap.state.as_str(), snap.code.as_str()),
+        ("error", "capture_failed")
+    );
     assert_eq!(snap.msg, "permission denied");
     e.stop();
-    assert_eq!(e.snapshot().state, "error", "the error stays visible after stop");
+    assert_eq!(
+        e.snapshot().state,
+        "error",
+        "the error stays visible after stop"
+    );
 }
 
 #[test]
 fn single_color_mode_uses_the_govee_fast_path() {
     let (l, addr) = listener();
-    let settings = Settings { single: true, fps: 60.0, ..Default::default() };
-    let mut e = Engine::start(settings, Mode::Sync, Box::new(GoveeDriver::with_target(addr)), Some(Box::new(FakeSource::new())));
+    let settings = Settings {
+        single: true,
+        fps: 30.0,
+        ..Default::default()
+    };
+    let mut e = Engine::start(
+        settings,
+        Mode::Sync,
+        Box::new(GoveeDriver::with_target(addr)),
+        Some(Box::new(FakeSource::new())),
+    );
     let mut buf = [0u8; 2048];
     let mut saw = false;
     for _ in 0..20 {

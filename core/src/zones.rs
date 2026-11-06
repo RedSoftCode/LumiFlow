@@ -74,7 +74,11 @@ pub fn zone_average(data: &[u8], z: &Zone) -> Rgbf {
     if n == 0 {
         return [0.0; 3];
     }
-    [r as f32 / n as f32, g as f32 / n as f32, b as f32 / n as f32]
+    [
+        r as f32 / n as f32,
+        g as f32 / n as f32,
+        b as f32 / n as f32,
+    ]
 }
 
 pub fn reorder<T: Clone>(items: &[T], reverse: bool, rotate: usize) -> Vec<T> {
@@ -95,7 +99,10 @@ pub fn scale_layout(layout: [usize; 4], n: usize) -> [usize; 4] {
     if total == 0 {
         return [0, n, 0, 0];
     }
-    let exact: Vec<f64> = layout.iter().map(|&v| v as f64 * n as f64 / total as f64).collect();
+    let exact: Vec<f64> = layout
+        .iter()
+        .map(|&v| v as f64 * n as f64 / total as f64)
+        .collect();
     let mut counts: Vec<usize> = exact.iter().map(|e| e.floor() as usize).collect();
     let mut order: Vec<usize> = (0..4).collect();
     // stable sort, largest remainder first (same tie-break as the Python version)
@@ -113,23 +120,45 @@ pub fn scale_layout(layout: [usize; 4], n: usize) -> [usize; 4] {
 
 /// Shrink a captured frame (any size) to the `W`x`H` RGB grid by averaging the pixels of each
 /// cell. `channels` is 3 or 4; `bgr` selects blue-first byte order (BGRA / BGRx).
-pub fn downscale(data: &[u8], width: usize, height: usize, channels: usize, bgr: bool) -> Option<Vec<u8>> {
+pub fn downscale(
+    data: &[u8],
+    width: usize,
+    height: usize,
+    channels: usize,
+    bgr: bool,
+) -> Option<Vec<u8>> {
     let (ri, bi) = if bgr { (2, 0) } else { (0, 2) };
     downscale_at(data, width, height, channels, [ri, 1, bi])
 }
 
 /// Same as [`downscale`] but with explicit byte offsets of R, G, B inside a pixel (e.g. XBGR
 /// = `[3, 2, 1]`), so no format conversion copy is needed.
-pub fn downscale_at(data: &[u8], width: usize, height: usize, channels: usize, off: [usize; 3]) -> Option<Vec<u8>> {
-    if width == 0 || height == 0 || !(3..=4).contains(&channels) || data.len() < width * height * channels {
+pub fn downscale_at(
+    data: &[u8],
+    width: usize,
+    height: usize,
+    channels: usize,
+    off: [usize; 3],
+) -> Option<Vec<u8>> {
+    if width == 0
+        || height == 0
+        || !(3..=4).contains(&channels)
+        || data.len() < width * height * channels
+    {
         return None;
     }
     let [ri, gi, bi] = off;
     let mut out = vec![0u8; W * H * 3];
     for cy in 0..H {
-        let (y0, y1) = (cy * height / H, ((cy + 1) * height / H).max(cy * height / H + 1));
+        let (y0, y1) = (
+            cy * height / H,
+            ((cy + 1) * height / H).max(cy * height / H + 1),
+        );
         for cx in 0..W {
-            let (x0, x1) = (cx * width / W, ((cx + 1) * width / W).max(cx * width / W + 1));
+            let (x0, x1) = (
+                cx * width / W,
+                ((cx + 1) * width / W).max(cx * width / W + 1),
+            );
             let (mut r, mut g, mut b, mut n) = (0u32, 0u32, 0u32, 0u32);
             // sample at most ~4x4 pixels per cell: plenty for ambient lighting, and fast on 4K
             let (sy, sx) = (((y1 - y0) / 4).max(1), ((x1 - x0) / 4).max(1));
@@ -169,10 +198,21 @@ mod tests {
         let zones = build_zones([3, 5, 3, 4], 0.15);
         assert_eq!(zones.len(), 15);
         let expected = [
-            z(0, 19, 48, 72), z(0, 19, 24, 48), z(0, 19, 0, 24),
-            z(0, 26, 0, 11), z(26, 51, 0, 11), z(51, 77, 0, 11), z(77, 102, 0, 11), z(102, 128, 0, 11),
-            z(109, 128, 0, 24), z(109, 128, 24, 48), z(109, 128, 48, 72),
-            z(96, 128, 61, 72), z(64, 96, 61, 72), z(32, 64, 61, 72), z(0, 32, 61, 72),
+            z(0, 19, 48, 72),
+            z(0, 19, 24, 48),
+            z(0, 19, 0, 24),
+            z(0, 26, 0, 11),
+            z(26, 51, 0, 11),
+            z(51, 77, 0, 11),
+            z(77, 102, 0, 11),
+            z(102, 128, 0, 11),
+            z(109, 128, 0, 24),
+            z(109, 128, 24, 48),
+            z(109, 128, 48, 72),
+            z(96, 128, 61, 72),
+            z(64, 96, 61, 72),
+            z(32, 64, 61, 72),
+            z(0, 32, 61, 72),
         ];
         assert_eq!(zones, expected);
     }
@@ -207,7 +247,11 @@ mod tests {
         for y in 0..h {
             for x in 0..w {
                 let i = (y * w + x) * 4;
-                if x < w / 2 { img[i + 2] = 255 } else { img[i] = 255 }
+                if x < w / 2 {
+                    img[i + 2] = 255
+                } else {
+                    img[i] = 255
+                }
                 img[i + 3] = 255;
             }
         }
@@ -216,7 +260,10 @@ mod tests {
         assert_eq!(&out[(W - 1) * 3..W * 3], &[0, 0, 255]); // top-right = blue
         assert!(downscale(&img[..10], w, h, 4, true).is_none());
         // XBGR (x,B,G,R) read in place gives the same result as BGRA
-        let xbgr: Vec<u8> = img.chunks_exact(4).flat_map(|p| [p[3], p[0], p[1], p[2]]).collect();
+        let xbgr: Vec<u8> = img
+            .chunks_exact(4)
+            .flat_map(|p| [p[3], p[0], p[1], p[2]])
+            .collect();
         assert_eq!(downscale_at(&xbgr, w, h, 4, [3, 2, 1]).unwrap(), out);
     }
 

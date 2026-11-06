@@ -48,9 +48,18 @@ pub fn apply_json(s: &mut Settings, v: &Value) {
     boolean(v, "single", &mut s.single);
     boolean(v, "off_on_exit", &mut s.off_on_exit);
     boolean(v, "autostart", &mut s.autostart);
-    for (key, field) in [("fps", &mut s.fps), ("smooth", &mut s.smooth), ("attack", &mut s.attack),
-        ("saturation", &mut s.saturation), ("gain", &mut s.gain), ("brightness", &mut s.brightness),
-        ("depth", &mut s.depth), ("black", &mut s.black), ("gamma", &mut s.gamma), ("warmth", &mut s.warmth)] {
+    for (key, field) in [
+        ("fps", &mut s.fps),
+        ("smooth", &mut s.smooth),
+        ("attack", &mut s.attack),
+        ("saturation", &mut s.saturation),
+        ("gain", &mut s.gain),
+        ("brightness", &mut s.brightness),
+        ("depth", &mut s.depth),
+        ("black", &mut s.black),
+        ("gamma", &mut s.gamma),
+        ("warmth", &mut s.warmth),
+    ] {
         float(v, key, field);
     }
     uint(v, "leds", &mut s.leds);
@@ -80,7 +89,12 @@ pub fn save(path: &Path, s: &Settings) {
         let _ = std::fs::create_dir_all(dir);
     }
     let tmp = path.with_extension("json.tmp");
-    if std::fs::write(&tmp, serde_json::to_string_pretty(&to_json(s)).unwrap_or_default()).is_ok() {
+    if std::fs::write(
+        &tmp,
+        serde_json::to_string_pretty(&to_json(s)).unwrap_or_default(),
+    )
+    .is_ok()
+    {
         let _ = std::fs::rename(&tmp, path);
     }
 }
@@ -92,8 +106,14 @@ mod tests {
     #[test]
     fn round_trip_and_clamp() {
         let mut s = Settings::default();
-        apply_json(&mut s, &json!({"ip": "1.2.3.4", "fps": 9999, "layout": [1, 2, 3, 4], "reverse": true, "bogus": 1}));
-        assert_eq!((s.ip.as_str(), s.fps, s.layout, s.reverse), ("1.2.3.4", 240.0, [1, 2, 3, 4], true));
+        apply_json(
+            &mut s,
+            &json!({"ip": "1.2.3.4", "fps": 9999, "layout": [1, 2, 3, 4], "reverse": true, "bogus": 1}),
+        );
+        assert_eq!(
+            (s.ip.as_str(), s.fps, s.layout, s.reverse),
+            ("1.2.3.4", lumiflow_core::settings::FPS, [1, 2, 3, 4], true)
+        );
         let mut t = Settings::default();
         apply_json(&mut t, &to_json(&s));
         assert_eq!(s, t);

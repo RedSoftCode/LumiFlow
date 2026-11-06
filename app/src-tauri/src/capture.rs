@@ -29,7 +29,10 @@ struct AutoSource {
 #[cfg(all(target_os = "linux", feature = "pw-direct"))]
 impl AutoSource {
     fn new() -> Self {
-        AutoSource { fps: 30.0, active: Box::new(crate::capture_pw::PwSource::new()) }
+        AutoSource {
+            fps: 30.0,
+            active: Box::new(crate::capture_pw::PwSource::new()),
+        }
     }
 }
 
@@ -52,6 +55,9 @@ impl FrameSource for AutoSource {
     }
     fn stop(&mut self) {
         self.active.stop()
+    }
+    fn backend(&self) -> &'static str {
+        self.active.backend()
     }
 }
 
@@ -95,7 +101,12 @@ mod imp {
 
     impl ScapSource {
         pub fn new() -> Self {
-            ScapSource { capturer: None, fps: 30, min_gap: Duration::from_millis(33), last: None }
+            ScapSource {
+                capturer: None,
+                fps: 30,
+                min_gap: Duration::from_millis(33),
+                last: None,
+            }
         }
     }
 
@@ -137,7 +148,10 @@ mod imp {
             let frame = capturer.get_next_frame().map_err(|e| format!("{e:?}"))?;
             // Too early for the next processing slot: drop it without touching its pixels.
             let now = Instant::now();
-            if self.last.map_or(false, |t| now.duration_since(t) < self.min_gap) {
+            if self
+                .last
+                .map_or(false, |t| now.duration_since(t) < self.min_gap)
+            {
                 return Ok(None);
             }
             self.last = Some(now);
@@ -148,10 +162,16 @@ mod imp {
                 Frame::BGRx(f) => downscale(&f.data, f.width as usize, f.height as usize, 4, true),
                 Frame::RGBx(f) => downscale(&f.data, f.width as usize, f.height as usize, 4, false),
                 Frame::RGB(f) => downscale(&f.data, f.width as usize, f.height as usize, 3, false),
-                Frame::XBGR(f) => downscale_at(&f.data, f.width as usize, f.height as usize, 4, [3, 2, 1]),
+                Frame::XBGR(f) => {
+                    downscale_at(&f.data, f.width as usize, f.height as usize, 4, [3, 2, 1])
+                }
                 _ => return Err("unsupported frame format".into()),
             };
             Ok(out)
+        }
+
+        fn backend(&self) -> &'static str {
+            "scap"
         }
 
         fn stop(&mut self) {

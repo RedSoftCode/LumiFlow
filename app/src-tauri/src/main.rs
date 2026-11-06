@@ -33,7 +33,11 @@ struct TrayItems {
 }
 
 fn is_french(settings: &Settings) -> bool {
-    let lang = if settings.lang.is_empty() { std::env::var("LANG").unwrap_or_default() } else { settings.lang.clone() };
+    let lang = if settings.lang.is_empty() {
+        std::env::var("LANG").unwrap_or_default()
+    } else {
+        settings.lang.clone()
+    };
     lang.to_lowercase().starts_with("fr")
 }
 
@@ -46,7 +50,12 @@ fn stop_engine(state: &AppState) {
 
 fn refresh_tray(app: &AppHandle) {
     let state = app.state::<AppState>();
-    let running = state.engine.lock().unwrap().as_ref().map_or(false, |e| e.is_running());
+    let running = state
+        .engine
+        .lock()
+        .unwrap()
+        .as_ref()
+        .map_or(false, |e| e.is_running());
     let fr = is_french(&state.settings.lock().unwrap());
     if let Some(items) = app.try_state::<TrayItems>() {
         let label = match (running, fr) {
@@ -75,7 +84,11 @@ fn start_engine(app: &AppHandle, mode: Mode) {
             return;
         }
     };
-    let source: Option<Box<dyn FrameSource>> = if mode == Mode::Sync { Some(capture::make_source()) } else { None };
+    let source: Option<Box<dyn FrameSource>> = if mode == Mode::Sync {
+        Some(capture::make_source())
+    } else {
+        None
+    };
     *state.engine.lock().unwrap() = Some(Engine::start(settings, mode, driver, source));
     refresh_tray(app);
 }
@@ -102,17 +115,34 @@ fn get_state(state: State<'_, AppState>) -> Value {
         None => (None, false),
     };
     let engine = match (snap, state.last_error.lock().unwrap().clone()) {
-        (Some(s), _) => json!({"v": s.state, "code": s.code, "msg": s.msg, "mode": s.mode, "leds": s.leds}),
-        (None, Some((code, msg))) => json!({"v": "error", "code": code, "msg": msg, "mode": "", "leds": 0}),
-        (None, None) => json!({"v": "stopped", "code": "stopped", "msg": "", "mode": "", "leds": 0}),
+        (Some(s), _) => {
+            json!({"v": s.state, "code": s.code, "msg": s.msg, "mode": s.mode, "leds": s.leds})
+        }
+        (None, Some((code, msg))) => {
+            json!({"v": "error", "code": code, "msg": msg, "mode": "", "leds": 0})
+        }
+        (None, None) => {
+            json!({"v": "stopped", "code": "stopped", "msg": "", "mode": "", "leds": 0})
+        }
     };
-    let (colors, fps) = state.engine.lock().unwrap().as_ref().map_or((vec![], 0.0), |e| {
-        let s = e.snapshot();
-        (s.colors, s.fps)
-    });
+    let (colors, fps, backend) =
+        state
+            .engine
+            .lock()
+            .unwrap()
+            .as_ref()
+            .map_or((vec![], 0.0, String::new()), |e| {
+                let s = e.snapshot();
+                (s.colors, s.fps, s.backend)
+            });
     let presets: Value = PRESETS
         .iter()
-        .map(|(name, smooth, attack, fps)| ((*name).to_string(), json!({"smooth": smooth, "attack": attack, "fps": fps})))
+        .map(|(name, smooth, attack, fps)| {
+            (
+                (*name).to_string(),
+                json!({"smooth": smooth, "attack": attack, "fps": fps}),
+            )
+        })
         .collect::<serde_json::Map<_, _>>()
         .into();
     let drivers: Vec<Value> = driver_infos()
@@ -122,7 +152,7 @@ fn get_state(state: State<'_, AppState>) -> Value {
     json!({
         "state": engine, "colors": colors, "fps": fps, "running": running,
         "settings": config::to_json(&state.settings.lock().unwrap()),
-        "presets": presets, "drivers": drivers, "version": env!("CARGO_PKG_VERSION"),
+        "presets": presets, "drivers": drivers, "version": env!("CARGO_PKG_VERSION"), "backend": backend,
         "ask_close": state.ask_close.load(Ordering::SeqCst), "tray": true,
     })
 }
@@ -178,7 +208,14 @@ fn quit_app(app: AppHandle) {
 
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![get_state, save_settings, start, stop, window_action, quit_app])
+        .invoke_handler(tauri::generate_handler![
+            get_state,
+            save_settings,
+            start,
+            stop,
+            window_action,
+            quit_app
+        ])
         .setup(|app| {
             let dir = app.path().app_config_dir()?;
             let config_path = dir.join("config.json");
@@ -194,10 +231,44 @@ fn main() {
             });
 
             // Tray icon: keeps Lumiflow reachable when the window is hidden
-            let open = MenuItem::with_id(app, "open", if fr { "Ouvrir Lumiflow" } else { "Open Lumiflow" }, true, None::<&str>)?;
-            let toggle = MenuItem::with_id(app, "toggle", if fr { "Démarrer la synchro" } else { "Start sync" }, true, None::<&str>)?;
-            let quit_item = MenuItem::with_id(app, "quit", if fr { "Quitter" } else { "Quit" }, true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&open, &toggle, &PredefinedMenuItem::separator(app)?, &quit_item])?;
+            let open = MenuItem::with_id(
+                app,
+                "open",
+                if fr {
+                    "Ouvrir Lumiflow"
+                } else {
+                    "Open Lumiflow"
+                },
+                true,
+                None::<&str>,
+            )?;
+            let toggle = MenuItem::with_id(
+                app,
+                "toggle",
+                if fr {
+                    "Démarrer la synchro"
+                } else {
+                    "Start sync"
+                },
+                true,
+                None::<&str>,
+            )?;
+            let quit_item = MenuItem::with_id(
+                app,
+                "quit",
+                if fr { "Quitter" } else { "Quit" },
+                true,
+                None::<&str>,
+            )?;
+            let menu = Menu::with_items(
+                app,
+                &[
+                    &open,
+                    &toggle,
+                    &PredefinedMenuItem::separator(app)?,
+                    &quit_item,
+                ],
+            )?;
             app.manage(TrayItems { toggle });
             let mut tray = TrayIconBuilder::with_id("main")
                 .tooltip("Lumiflow")
@@ -206,7 +277,13 @@ fn main() {
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "open" => show_main(app),
                     "toggle" => {
-                        let running = app.state::<AppState>().engine.lock().unwrap().as_ref().map_or(false, |e| e.is_running());
+                        let running = app
+                            .state::<AppState>()
+                            .engine
+                            .lock()
+                            .unwrap()
+                            .as_ref()
+                            .map_or(false, |e| e.is_running());
                         let app = app.clone();
                         std::thread::spawn(move || {
                             if running {
@@ -221,7 +298,12 @@ fn main() {
                     _ => {}
                 })
                 .on_tray_icon_event(|tray, event| {
-                    if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
                         show_main(tray.app_handle());
                     }
                 });

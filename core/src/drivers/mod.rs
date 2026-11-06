@@ -40,7 +40,12 @@ pub trait Driver: Send {
 }
 
 pub fn driver_infos() -> Vec<DriverInfo> {
-    vec![GoveeDriver::INFO, DdpDriver::INFO, E131Driver::INFO, ArtNetDriver::INFO]
+    vec![
+        GoveeDriver::INFO,
+        DdpDriver::INFO,
+        E131Driver::INFO,
+        ArtNetDriver::INFO,
+    ]
 }
 
 pub fn make_driver(id: &str, ip: &str) -> Result<Box<dyn Driver>, String> {

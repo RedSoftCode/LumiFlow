@@ -1,5 +1,9 @@
 //! User settings. Field names match the Python version's `config.json`, so both read the same file.
 
+/// Processing rate is imposed: 30 images/s looks the same as 60 for ambient light and costs far
+/// less while gaming.
+pub const FPS: f32 = 30.0;
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Settings {
     pub driver: String,
@@ -12,6 +16,7 @@ pub struct Settings {
     pub depth: f32,
     pub reverse: bool,
     pub rotate: u32,
+    /// kept for the config file; always forced to [`FPS`]
     pub fps: f32,
     /// release smoothing: 1 = none, lower = softer
     pub smooth: f32,
@@ -48,7 +53,7 @@ impl Default for Settings {
             depth: 0.15,
             reverse: false,
             rotate: 0,
-            fps: 60.0,
+            fps: FPS,
             smooth: 1.0,
             attack: 0.85,
             saturation: 1.3,
@@ -69,15 +74,15 @@ impl Default for Settings {
 
 /// (name, smooth, attack, fps)
 pub const PRESETS: [(&str, f32, f32, f32); 3] = [
-    ("responsive", 1.0, 1.0, 60.0),
-    ("balanced", 0.7, 0.9, 40.0),
-    ("soft", 0.35, 0.6, 30.0),
+    ("responsive", 1.0, 1.0, FPS),
+    ("balanced", 0.7, 0.9, FPS),
+    ("soft", 0.35, 0.6, FPS),
 ];
 
 impl Settings {
     /// Force every value into its sane range (after loading a file or receiving UI input).
     pub fn clamp(&mut self) {
-        self.fps = self.fps.clamp(1.0, 240.0);
+        self.fps = FPS;
         self.smooth = self.smooth.clamp(0.05, 1.0);
         self.attack = self.attack.clamp(0.05, 1.0);
         self.saturation = self.saturation.clamp(0.0, 3.0);
@@ -104,9 +109,15 @@ mod tests {
 
     #[test]
     fn clamp_fixes_bad_values() {
-        let mut s = Settings { fps: 9999.0, brightness: 0.0, layout: [0; 4], close_action: "x".into(), ..Default::default() };
+        let mut s = Settings {
+            fps: 9999.0,
+            brightness: 0.0,
+            layout: [0; 4],
+            close_action: "x".into(),
+            ..Default::default()
+        };
         s.clamp();
-        assert_eq!((s.fps, s.brightness), (240.0, 1.0));
+        assert_eq!((s.fps, s.brightness), (FPS, 1.0));
         assert_eq!(s.layout, [3, 5, 3, 4]);
         assert_eq!(s.close_action, "ask");
     }

@@ -47,6 +47,10 @@ pub trait FrameSource: Send {
     fn start(&mut self) -> Result<(), String>;
     fn frame(&mut self) -> Result<Option<Vec<u8>>, String>;
     fn stop(&mut self) {}
+    /// Short name of the capture method actually in use (shown next to the version).
+    fn backend(&self) -> &'static str {
+        ""
+    }
 }
 
 /// State shared with the window.
@@ -61,6 +65,7 @@ pub struct Shared {
     pub leds: u32,
     pub colors: Vec<String>,
     pub fps: f32,
+    pub backend: String,
 }
 
 pub struct Engine {
@@ -85,7 +90,11 @@ impl Engine {
         }));
         let (s2, sh2) = (stop.clone(), shared.clone());
         let handle = thread::spawn(move || run(settings, mode, driver, source, &s2, &sh2));
-        Engine { stop, shared, handle: Some(handle) }
+        Engine {
+            stop,
+            shared,
+            handle: Some(handle),
+        }
     }
 
     pub fn snapshot(&self) -> Shared {
@@ -93,7 +102,7 @@ impl Engine {
     }
 
     pub fn is_running(&self) -> bool {
-        self.handle.as_ref().map_or(false, |h| !h.is_finished())
+        self.handle.as_ref().is_some_and(|h| !h.is_finished())
     }
 
     /// Stop and wait (the strip is returned to its normal mode first).
@@ -151,7 +160,12 @@ fn hsv(h: f32) -> (f32, f32, f32) {
 }
 
 fn edges(layout: [usize; 4], reverse: bool, rotate: usize) -> Vec<Led> {
-    let base: [[f32; 3]; 4] = [[255.0, 0.0, 0.0], [0.0, 255.0, 0.0], [0.0, 80.0, 255.0], [255.0, 200.0, 0.0]];
+    let base: [[f32; 3]; 4] = [
+        [255.0, 0.0, 0.0],
+        [0.0, 255.0, 0.0],
+        [0.0, 80.0, 255.0],
+        [255.0, 200.0, 0.0],
+    ];
     let mut colors = Vec::new();
     for (b, n) in base.iter().zip(layout) {
         for j in 0..n {
@@ -187,14 +201,23 @@ fn run(
     shared: &Mutex<Shared>,
 ) {
     let info = driver.info();
-    let leds = if settings.leds == 0 { info.default_leds } else { settings.leds }.clamp(1, info.max_leds) as usize;
+    let leds = if settings.leds == 0 {
+        info.default_leds
+    } else {
+        settings.leds
+    }
+    .clamp(1, info.max_leds) as usize;
     let layout = scale_layout(settings.layout.map(|v| v as usize), leds);
     set(shared, |s| s.leds = leds as u32);
 
     let mut captured = false;
     if mode == Mode::Sync {
         let Some(src) = source.as_mut() else {
-            return fail(shared, "capture_failed", "no screen capture available".into());
+            return fail(
+                shared,
+                "capture_failed",
+                "no screen capture available".into(),
+            );
         };
         set(shared, |s| s.code = "capture".into());
         src.configure(settings.fps);
@@ -202,6 +225,8 @@ fn run(
             return fail(shared, "capture_failed", e);
         }
         captured = true;
+        let name = src.backend().to_string();
+        set(shared, |s| s.backend = name);
     }
     if let Err(e) = driver.start() {
         if captured {
@@ -216,8 +241,20 @@ fn run(
 
     match mode {
         Mode::Rainbow => static_loop(driver.as_mut(), &rainbow(leds), stop, shared),
-        Mode::Edges => static_loop(driver.as_mut(), &edges(layout, settings.reverse, settings.rotate as usize), stop, shared),
-        Mode::Sync => sync_loop(driver.as_mut(), source.as_mut().unwrap().as_mut(), &settings, layout, stop, shared),
+        Mode::Edges => static_loop(
+            driver.as_mut(),
+            &edges(layout, settings.reverse, settings.rotate as usize),
+            stop,
+            shared,
+        ),
+        Mode::Sync => sync_loop(
+            driver.as_mut(),
+            source.as_mut().unwrap().as_mut(),
+            &settings,
+            layout,
+            stop,
+            shared,
+        ),
     }
 
     if captured {
@@ -259,14 +296,23 @@ fn sync_loop(
     stop: &AtomicBool,
     shared: &Mutex<Shared>,
 ) {
-    let zones = reorder(&build_zones(layout, f64::from(cfg.depth)), cfg.reverse, cfg.rotate as usize);
+    let zones = reorder(
+        &build_zones(layout, f64::from(cfg.depth)),
+        cfg.reverse,
+        cfg.rotate as usize,
+    );
     let n: usize = layout.iter().sum();
     let interval = Duration::from_secs_f32(1.0 / cfg.fps.max(1.0));
-    let look = Look { black: cfg.black, gamma: cfg.gamma, warmth: cfg.warmth };
+    let look = Look {
+        black: cfg.black,
+        gamma: cfg.gamma,
+        warmth: cfg.warmth,
+    };
     let mut cur: Option<Vec<Rgbf>> = None;
     let mut sent: Option<Vec<Led>> = None;
     let mut warned = false;
-    let (mut last_proc, mut last_send, mut last_emit) = (Instant::now(), Instant::now(), Instant::now());
+    let (mut last_proc, mut last_send, mut last_emit) =
+        (Instant::now(), Instant::now(), Instant::now());
     let (mut frames, mut fps, mut fps_t) = (0u32, 0.0f32, Instant::now());
 
     while !stop.load(Ordering::SeqCst) {
@@ -284,12 +330,21 @@ fn sync_loop(
 
         let targets: Vec<Rgbf> = if cfg.single {
             let px = (W * H) as f32;
-            let sum = data.chunks_exact(3).fold([0f32; 3], |a, p| [a[0] + f32::from(p[0]), a[1] + f32::from(p[1]), a[2] + f32::from(p[2])]);
+            let sum = data.chunks_exact(3).fold([0f32; 3], |a, p| {
+                [
+                    a[0] + f32::from(p[0]),
+                    a[1] + f32::from(p[1]),
+                    a[2] + f32::from(p[2]),
+                ]
+            });
             vec![[sum[0] / px, sum[1] / px, sum[2] / px]]
         } else {
             zones.iter().map(|z| zone_average(&data, z)).collect()
         };
-        let targets: Vec<Rgbf> = targets.into_iter().map(|t| adjust(look.apply(t), cfg.saturation, cfg.gain, cfg.brightness)).collect();
+        let targets: Vec<Rgbf> = targets
+            .into_iter()
+            .map(|t| adjust(look.apply(t), cfg.saturation, cfg.gain, cfg.brightness))
+            .collect();
         let next = match &cur {
             None => targets,
             Some(c) => smooth_step(c, &targets, cfg.smooth, cfg.attack),
@@ -298,8 +353,11 @@ fn sync_loop(
         cur = Some(next);
 
         // Send only when something changed visibly, plus a keep-alive every second
-        let changed = sent.as_ref().map_or(true, |s| {
-            frame.iter().zip(s).any(|(f, s)| (0..3).any(|i| f[i].abs_diff(s[i]) >= 2))
+        let changed = sent.as_ref().is_none_or(|s| {
+            frame
+                .iter()
+                .zip(s)
+                .any(|(f, s)| (0..3).any(|i| f[i].abs_diff(s[i]) >= 2))
         });
         if changed || now.duration_since(last_send) > Duration::from_secs(1) {
             if cfg.single {
@@ -321,7 +379,11 @@ fn sync_loop(
                 frames = 0;
                 fps_t = now;
             }
-            let shown: Vec<String> = if cfg.single { vec![to_hex(frame[0]); n] } else { frame.iter().map(|c| to_hex(*c)).collect() };
+            let shown: Vec<String> = if cfg.single {
+                vec![to_hex(frame[0]); n]
+            } else {
+                frame.iter().map(|c| to_hex(*c)).collect()
+            };
             set(shared, |s| {
                 s.colors = shown;
                 s.fps = (fps * 10.0).round() / 10.0;
@@ -349,6 +411,10 @@ impl Default for FakeSource {
 }
 
 impl FrameSource for FakeSource {
+    fn backend(&self) -> &'static str {
+        "demo"
+    }
+
     fn start(&mut self) -> Result<(), String> {
         self.t0 = Some(Instant::now());
         Ok(())
