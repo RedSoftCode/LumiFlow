@@ -2,6 +2,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod capture;
+#[cfg(all(target_os = "linux", feature = "pw-direct"))]
+mod capture_pw;
 mod config;
 
 use std::path::PathBuf;
