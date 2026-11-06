@@ -11,7 +11,48 @@ pub fn make_source() -> Box<dyn FrameSource> {
     if std::env::var_os("LUMIFLOW_FAKE_CAPTURE").is_some() {
         return Box::new(FakeSource::new());
     }
+    #[cfg(all(target_os = "linux", feature = "pw-direct"))]
+    {
+        return Box::new(AutoSource::new());
+    }
+    #[allow(unreachable_code)]
     Box::new(imp::ScapSource::new())
+}
+
+/// Direct PipeWire capture first; if it cannot start, fall back to `scap`.
+#[cfg(all(target_os = "linux", feature = "pw-direct"))]
+struct AutoSource {
+    fps: f32,
+    active: Box<dyn FrameSource>,
+}
+
+#[cfg(all(target_os = "linux", feature = "pw-direct"))]
+impl AutoSource {
+    fn new() -> Self {
+        AutoSource { fps: 30.0, active: Box::new(crate::capture_pw::PwSource::new()) }
+    }
+}
+
+#[cfg(all(target_os = "linux", feature = "pw-direct"))]
+impl FrameSource for AutoSource {
+    fn configure(&mut self, fps: f32) {
+        self.fps = fps;
+        self.active.configure(fps);
+    }
+    fn start(&mut self) -> Result<(), String> {
+        if self.active.start().is_ok() {
+            return Ok(());
+        }
+        self.active = Box::new(imp::ScapSource::new());
+        self.active.configure(self.fps);
+        self.active.start()
+    }
+    fn frame(&mut self) -> Result<Option<Vec<u8>>, String> {
+        self.active.frame()
+    }
+    fn stop(&mut self) {
+        self.active.stop()
+    }
 }
 
 #[cfg(not(target_os = "linux"))]
