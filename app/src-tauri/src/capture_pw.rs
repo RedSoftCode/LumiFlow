@@ -47,7 +47,9 @@ impl PwSource {
 
 /// Ask the desktop portal which screen to share; returns the PipeWire node and connection.
 fn portal() -> Result<(u32, std::os::fd::OwnedFd), String> {
-    use ashpd::desktop::screencast::{CursorMode, PersistMode, Screencast, SourceType};
+    use ashpd::desktop::screencast::{CursorMode, Screencast, SourceType};
+    use ashpd::desktop::PersistMode;
+    use ashpd::WindowIdentifier;
     pollster::block_on(async {
         let proxy = Screencast::new().await.map_err(|e| e.to_string())?;
         let session = proxy.create_session().await.map_err(|e| e.to_string())?;
@@ -63,7 +65,7 @@ fn portal() -> Result<(u32, std::os::fd::OwnedFd), String> {
             .await
             .map_err(|e| e.to_string())?;
         let streams = proxy
-            .start(&session, None)
+            .start(&session, &WindowIdentifier::default())
             .await
             .map_err(|e| e.to_string())?
             .response()
@@ -111,6 +113,7 @@ fn run_loop(
     ready: std::sync::mpsc::Sender<Result<(), String>>,
 ) {
     let mailbox_err = mailbox.clone();
+    let ready_err = ready.clone();
     let pacer = Pacer::new(fps);
     let fps = fps.round().clamp(1.0, 60.0) as u32;
     let go = move || -> Result<(), String> {
@@ -272,7 +275,7 @@ fn run_loop(
         Ok(())
     };
     if let Err(e) = go() {
-        let _ = ready.send(Err(e.clone()));
+        let _ = ready_err.send(Err(e.clone()));
         mailbox_err.fail(e);
     }
 }
