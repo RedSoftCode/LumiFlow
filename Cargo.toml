@@ -1,0 +1,14 @@
+[workspace]
+resolver = "2"
+members = ["core", "app/src-tauri"]
+default-members = ["core"]
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+opt-level = "s"
+
+# The color/zone maths is the hot path: favour speed there, size elsewhere.
+[profile.release.package.lumiflow-core]
+opt-level = 3

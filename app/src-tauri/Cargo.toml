@@ -1,0 +1,30 @@
+[package]
+name = "lumiflow-app"
+version = "0.4.0"
+edition = "2021"
+description = "Lumiflow: ambient screen lighting for LED strips (network or USB)"
+license = "MIT"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+serde_json = "1"
+lumiflow-core = { path = "../../core" }
+
+# Screen capture: Wayland (xdg-desktop-portal + PipeWire) on Linux through scap.
+# TODO Windows: scap 0.0.8 does not compile against current windows-capture releases, so the
+# Windows build has no capture yet (see src/capture.rs).
+[target.'cfg(target_os = "linux")'.dependencies]
+scap = "=0.0.8"
+pipewire = { version = "0.8", optional = true }
+ashpd = { version = "0.9", optional = true }
+pollster = { version = "0.3", optional = true }
+
+[features]
+default = ["pw-direct"]
+# Direct PipeWire capture: frames are read in place, never copied. Falls back to scap when it
+# cannot start. Needs the PipeWire headers and clang to build (Arch: pipewire clang; Debian/
+# Ubuntu: libpipewire-0.3-dev libspa-0.2-dev clang). `--no-default-features` builds without it.
+pw-direct = ["dep:pipewire", "dep:ashpd", "dep:pollster"]
