@@ -1,0 +1,14 @@
+# Firmware changelog
+
+The firmware has its own version, independent from the desktop app's. Tags: `firmware-vX.Y.Z`.
+
+## 0.1.0
+
+First version. Role: lamp over USB, on the LOLIN S2 Mini.
+
+- Shows AWA color frames (HyperSerialESP32 compatible), up to 1000 LEDs; adapts to the number
+  of LEDs it receives.
+- Power budget: dims the picture when it would draw more than `max_ma` (default 2000 mA).
+- Fades to black after 5 s without a frame (PC asleep, app closed, cable unplugged).
+- Settings kept in flash and changed with control frames: data pin, color order, power budget,
+  idle delay. Protocol version 1.
