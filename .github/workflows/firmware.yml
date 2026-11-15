@@ -1,0 +1,33 @@
+name: Firmware
+
+on:
+  push:
+    paths: ["firmware/**", ".github/workflows/firmware.yml"]
+  pull_request:
+    paths: ["firmware/**", ".github/workflows/firmware.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Host tests (protocol parser, power limiter)
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -Ifirmware/src firmware/host_test/test_core.cpp -o /tmp/lf_test
+          /tmp/lf_test
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install PlatformIO
+        run: pip install platformio
+      - name: Build
+        run: pio run -d firmware
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lumiflow-firmware
+          path: |
+            firmware/.pio/build/*/firmware.bin
+            firmware/.pio/build/*/bootloader.bin
+            firmware/.pio/build/*/partitions.bin
+          if-no-files-found: error
