@@ -37,6 +37,18 @@ jobs:
             libclang-dev libdrm-dev libegl-dev libxcb1-dev libxcb-shm0-dev libxcb-randr0-dev \
             libxcb-xfixes0-dev libdbus-1-dev pkg-config
 
+      - uses: actions/setup-python@v5
+        if: startsWith(matrix.os, 'ubuntu')
+        with:
+          python-version: "3.12"
+      - name: Build the board firmware (installed from the app)
+        if: startsWith(matrix.os, 'ubuntu')
+        run: |
+          pip install platformio esptool==4.8.1
+          pio run -d firmware
+          sh firmware/tools/merge.sh
+          echo "LUMIFLOW_LAMP_S2MINI=$PWD/firmware/.pio/build/lumiflow-lamp-s2mini.bin" >> "$GITHUB_ENV"
+
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
