@@ -53,6 +53,67 @@ function toast(msg) {
   toast.t = setTimeout(() => el.classList.remove("show"), 3200);
 }
 
+/* ---------------------------------------------------------------- USB board */
+// A board with the Lumiflow firmware is found, installed, updated and set up from here.
+let lamp = null, lampBusy = false, installing = false, installPct = 0;
+const PSU_AMPS = [2, 3, 4, 5, 8, 10, 15, 20]; // the board gets 80 % of the supply as its budget
+function renderLamp() {
+  const show = !!TAURI && loaded && drv().id === "serial";
+  $("lamp").hidden = !show;
+  if (!show) return;
+  const isLamp = lamp && lamp.kind === "lamp";
+  let msg = t("lamp_none"), action = "";
+  if (installing) msg = t("lamp_installing", {p: installPct});
+  else if (lampBusy) msg = (isLamp ? t("lamp_ok", {fw: lamp.fw, leds: lamp.leds}) + " " : "") + t("lamp_busy");
+  else if (isLamp) { msg = t("lamp_ok", {fw: lamp.fw, leds: lamp.leds}); if (lamp.update) action = t("lamp_update", {v: lamp.bundled}); }
+  else if (lamp && lamp.kind === "new") { msg = t("lamp_new"); if (lamp.bundled) action = t("lamp_install"); }
+  else if (lamp) msg = t("lamp_other");
+  $("lamp-status").textContent = msg;
+  $("lamp-actions").hidden = !action || installing;
+  $("lamp-install").textContent = action;
+  const psu = isLamp && !lampBusy && !installing;
+  $("lamp-psu-field").hidden = !psu;
+  const sel = $("lamp-psu");
+  if (psu && document.activeElement !== sel) {
+    if (!sel.options.length) for (const a of PSU_AMPS) sel.add(new Option("5 V " + a + " A", a * 800));
+    if (![...sel.options].some((o) => +o.value === lamp.max_ma)) sel.add(new Option(lamp.max_ma + " mA", lamp.max_ma));
+    sel.value = lamp.max_ma;
+  }
+}
+async function lampScan() {
+  if (!TAURI || !loaded || installing || document.hidden || drv().id !== "serial" || showPage.cur !== "strip") return;
+  try {
+    const r = await TAURI("lamp_scan");
+    lampBusy = !!r.busy;
+    if (!r.busy) {
+      lamp = r.boards.find((b) => b.kind === "lamp") || r.boards.find((b) => b.kind === "new") || r.boards[0] || null;
+      if (lamp) lamp.bundled = r.bundled;
+      if (lamp && lamp.kind === "lamp" && S.ip !== lamp.port && !snap.running) set("ip", lamp.port);
+    }
+  } catch (e) { /* not available on this system */ }
+  renderLamp();
+}
+async function lampInstall() {
+  if (!lamp || installing) return;
+  installing = true; installPct = 0; renderLamp();
+  const tick = setInterval(async () => { try { installPct = await TAURI("lamp_progress"); renderLamp(); } catch (e) {} }, 400);
+  try {
+    const r = await TAURI("lamp_install", {port: lamp.port});
+    toast(t(r.press_rst ? "lamp_rst" : "lamp_done"));
+  } catch (e) { toast(String(e)); }
+  clearInterval(tick);
+  installing = false; lamp = null;
+  lampScan();
+}
+async function lampPower(value) {
+  try {
+    const r = await TAURI("lamp_set", {port: lamp.port, key: "max_ma", value});
+    lamp.max_ma = r.max_ma;
+  } catch (e) { toast(String(e)); }
+  $("lamp-psu").blur();
+  renderLamp();
+}
+
 /* ---------------------------------------------------------------- settings */
 function set(key, value) {
   S[key] = value;
@@ -184,6 +245,7 @@ function renderControls() {
   $("ip").placeholder = d.id === "serial" ? "/dev/ttyACM0" : "192.168.1.50";
   $("ip").inputMode = d.id === "serial" ? "text" : "decimal";
   $("leds-hint").textContent = t("max_leds", {n: d.max_leds});
+  renderLamp();
   $("calib-hint").textContent = t("calib_hint");
   renderPreviews();
 }
@@ -305,6 +367,8 @@ function bind() {
   for (const id of ["brightness", "saturation", "depth"]) $(id).oninput = (e) => set(id, parseFloat(e.target.value));
   for (const id of ["reverse", "autostart", "off_on_exit", "single"]) $(id).onclick = () => set(id, !S[id]);
   $("ip").oninput = (e) => set("ip", e.target.value.trim());
+  $("lamp-install").onclick = lampInstall;
+  $("lamp-psu").onchange = (e) => lampPower(+e.target.value);
   document.querySelectorAll("#lang button").forEach((b) => (b.onclick = () => { L = b.dataset.v; set("lang", L); renderStatic(); }));
   document.querySelectorAll(".stepper").forEach((s) => s.querySelectorAll("button").forEach((b) => (b.onclick = () => {
     const d = +b.dataset.d;
@@ -359,4 +423,5 @@ async function poll() {
 bind();
 poll();
 setInterval(() => { if (!document.hidden) poll(); }, 250);
+setInterval(lampScan, 2500);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });

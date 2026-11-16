@@ -63,6 +63,14 @@
           <input type="text" id="ip" inputmode="decimal" placeholder="192.168.1.50" autocomplete="off" spellcheck="false">
         </label>
         <p class="hint" id="driver-note"></p>
+        <div id="lamp" hidden>
+          <p class="hint" id="lamp-status"></p>
+          <div class="field" id="lamp-psu-field" hidden>
+            <span data-i="lamp_psu"></span>
+            <select id="lamp-psu"></select>
+          </div>
+          <div class="btnrow left" id="lamp-actions" hidden><button class="btn on" id="lamp-install"></button></div>
+        </div>
         <div class="field">
           <span data-i="leds"></span>
           <div class="stepper" data-for="leds"><button data-d="-1">−</button><output></output><button data-d="1">+</button></div>
