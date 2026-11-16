@@ -244,6 +244,7 @@ function renderControls() {
   // a wired strip is addressed by its serial port, network ones by IP
   $("ip").placeholder = d.id === "serial" ? "/dev/ttyACM0" : "192.168.1.50";
   $("ip").inputMode = d.id === "serial" ? "text" : "decimal";
+  document.querySelector('[data-i="ip"]').textContent = t(d.id === "serial" ? "port" : "ip");
   $("leds-hint").textContent = t("max_leds", {n: d.max_leds});
   renderLamp();
   $("calib-hint").textContent = t("calib_hint");
