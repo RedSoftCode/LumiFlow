@@ -42,6 +42,7 @@ frame at least once per second to keep a still picture.
 | 1 | HELLO | none | the lamp answers with its info line |
 | 2 | SET | `key`, value (16 bits, little endian) | changes one setting, saves it, answers with the info line |
 | 3 | RESET | none | default settings, answers, then restarts |
+| 4 | BOOTLOADER | none | answers, then restarts into the chip's built-in loader for a firmware install (firmware 0.2.0+) |
 
 | `key` | Setting | Values | Default |
 | --- | --- | --- | --- |
