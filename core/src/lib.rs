@@ -5,8 +5,11 @@ pub mod b64;
 pub mod colors;
 pub mod drivers;
 pub mod engine;
+pub mod flash;
+pub mod lamp;
 pub mod sampler;
 pub mod settings;
+pub mod tty;
 pub mod zones;
 
 pub use drivers::{driver_infos, make_driver, Driver, DriverInfo};
