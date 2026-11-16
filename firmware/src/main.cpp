@@ -12,6 +12,10 @@
 #include "lf_protocol.h"
 #include "version.h"
 
+#if CONFIG_TINYUSB_ENABLED
+#include "esp32-hal-tinyusb.h" // usb_persist_restart()
+#endif
+
 #ifndef LF_BOARD
 #define LF_BOARD "unknown"
 #endif
@@ -153,6 +157,18 @@ static void handleControl() {
     cfg = DEFAULTS;
     sendInfo();
     restartSoon();
+    break;
+  case lf::CMD_BOOTLOADER:
+#if CONFIG_TINYUSB_ENABLED
+    sendInfo();
+    strip->clear();
+    strip->show();
+    Serial.flush();
+    delay(200);
+    usb_persist_restart(RESTART_BOOTLOADER); // comes back as the chip's own USB loader
+#else
+    sendError("not supported on this board");
+#endif
     break;
   default:
     sendError("unknown command");

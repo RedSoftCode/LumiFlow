@@ -19,6 +19,7 @@ const uint8_t MAX_CONTROL = 32;
 const uint8_t CMD_HELLO = 1; // no payload; the lamp answers with its info line
 const uint8_t CMD_SET = 2;   // payload: key, value (u16, little endian)
 const uint8_t CMD_RESET = 3; // no payload; back to default settings
+const uint8_t CMD_BOOTLOADER = 4; // no payload; restart into the chip's loader (firmware install)
 
 const uint8_t KEY_PIN = 1;     // GPIO of the strip's data line
 const uint8_t KEY_ORDER = 2;   // color order, index in "GRB RGB BRG RBG GBR BGR"
