@@ -7,11 +7,13 @@ mod capture_pw;
 mod config;
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Mutex;
 
 use lumiflow_core::colors::to_hex;
 use lumiflow_core::settings::PRESETS;
+use lumiflow_core::tty::{PortInfo, Tty};
+use lumiflow_core::{flash, lamp};
 use lumiflow_core::{driver_infos, make_driver, Engine, FrameSource, Mode, Settings};
 use serde_json::{json, Value};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
@@ -223,6 +225,114 @@ fn quit_app(app: AppHandle) {
     quit(&app);
 }
 
+// ------------------------------------------------------------------ USB board
+
+/// The lamp firmware built together with this app (empty when the app was built without it).
+const LAMP_IMAGE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/lamp_s2mini.bin"));
+const LAMP_FW_VERSION: &str = env!("LUMIFLOW_FW_VERSION");
+/// Progress of the running install, 0-100.
+static INSTALL_PERCENT: AtomicU32 = AtomicU32::new(0);
+
+const HOW_TO_INSTALL_MODE: &str =
+    "Put the board in install mode: hold button 0, press and release RST, release 0. Then try again.";
+
+/// The sync is using the USB port: nothing else may talk on it.
+fn serial_busy(state: &AppState) -> bool {
+    let running = state.engine.lock().unwrap().as_ref().is_some_and(|e| e.is_running());
+    running && state.settings.lock().unwrap().driver == "serial"
+}
+
+fn board_json(port: &PortInfo, board: &lamp::Board) -> Value {
+    match board {
+        lamp::Board::Lamp(i) => json!({
+            "port": port.path, "kind": "lamp", "fw": i.fw, "board": i.board, "leds": i.leds,
+            "max_ma": i.max_ma, "order": i.order,
+            "update": !LAMP_IMAGE.is_empty() && i.board == "s2mini" && lamp::newer(LAMP_FW_VERSION, &i.fw),
+        }),
+        lamp::Board::Loader => json!({"port": port.path, "kind": "new"}),
+        lamp::Board::Other => json!({"port": port.path, "kind": "other"}),
+    }
+}
+
+/// The boards plugged in by USB, and the firmware version this app can install.
+#[tauri::command(async)]
+fn lamp_scan(state: State<'_, AppState>) -> Value {
+    if serial_busy(&state) {
+        return json!({"busy": true});
+    }
+    let boards: Vec<Value> = lamp::scan().iter().map(|(p, b)| board_json(p, b)).collect();
+    let bundled = if LAMP_IMAGE.is_empty() { Value::Null } else { json!(LAMP_FW_VERSION) };
+    json!({"busy": false, "boards": boards, "bundled": bundled})
+}
+
+/// Changes one setting kept in the board.
+#[tauri::command(async)]
+fn lamp_set(state: State<'_, AppState>, port: String, key: String, value: u32) -> Result<Value, String> {
+    if serial_busy(&state) {
+        return Err("Stop the sync first.".into());
+    }
+    let key = match key.as_str() {
+        "max_ma" => lamp::KEY_MAX_MA,
+        "order" => lamp::KEY_ORDER,
+        "pin" => lamp::KEY_PIN,
+        "idle_ms" => lamp::KEY_IDLE_MS,
+        _ => return Err("unknown setting".into()),
+    };
+    let value = u16::try_from(value).map_err(|_| "value too large".to_string())?;
+    let mut tty = Tty::open(&port).map_err(|e| e.to_string())?;
+    let info = lamp::set(&mut tty, key, value)?;
+    Ok(json!({"max_ma": info.max_ma, "order": info.order, "pin": info.pin, "idle_ms": info.idle_ms}))
+}
+
+#[tauri::command]
+fn lamp_progress() -> u32 {
+    INSTALL_PERCENT.load(Ordering::Relaxed)
+}
+
+/// Installs (or updates) the firmware on the board at `port`.
+#[tauri::command(async)]
+fn lamp_install(state: State<'_, AppState>, port: String) -> Result<Value, String> {
+    use std::thread::sleep;
+    use std::time::Duration;
+
+    if LAMP_IMAGE.is_empty() {
+        return Err("This build of Lumiflow does not include the board firmware.".into());
+    }
+    if serial_busy(&state) {
+        return Err("Stop the sync first.".into());
+    }
+    INSTALL_PERCENT.store(0, Ordering::Relaxed);
+    // Only ever write to a board that was recognised
+    let (found, board) = lamp::scan()
+        .into_iter()
+        .find(|(p, _)| p.path == port)
+        .ok_or("The board is no longer plugged in.")?;
+    let loader = match board {
+        lamp::Board::Loader => found,
+        lamp::Board::Lamp(_) => {
+            // ask the running firmware to restart into the chip's loader
+            let mut tty = Tty::open(&port).map_err(|e| e.to_string())?;
+            let _ = lamp::ask(&mut tty, &lamp::control_frame(lamp::CMD_BOOTLOADER, &[]), Duration::from_millis(600));
+            drop(tty);
+            sleep(Duration::from_secs(1));
+            lamp::wait_for(true, Duration::from_secs(8)).map(|(p, _)| p).ok_or(HOW_TO_INSTALL_MODE)?
+        }
+        lamp::Board::Other => return Err(HOW_TO_INSTALL_MODE.into()),
+    };
+    sleep(Duration::from_millis(300));
+    let mut tty = Tty::open(&loader.path).map_err(|e| e.to_string())?;
+    flash::install(&mut tty, LAMP_IMAGE, 0, &mut |p| {
+        INSTALL_PERCENT.store((p * 100.0) as u32, Ordering::Relaxed)
+    })?;
+    flash::restart(&mut tty);
+    drop(tty);
+    // After a first install the board waits for its RST button; after an update it restarts alone
+    match lamp::wait_for(false, Duration::from_secs(6)) {
+        Some((p, lamp::Board::Lamp(i))) => Ok(json!({"port": p.path, "fw": i.fw, "press_rst": false})),
+        _ => Ok(json!({"press_rst": true})),
+    }
+}
+
 // ------------------------------------------------------------------ app
 
 fn main() {
@@ -233,7 +343,11 @@ fn main() {
             start,
             stop,
             window_action,
-            quit_app
+            quit_app,
+            lamp_scan,
+            lamp_set,
+            lamp_progress,
+            lamp_install
         ])
         .setup(|app| {
             let dir = app.path().app_config_dir()?;
