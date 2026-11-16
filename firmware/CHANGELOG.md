@@ -2,6 +2,12 @@
 
 The firmware has its own version, independent from the desktop app's. Tags: `firmware-vX.Y.Z`.
 
+## 0.2.0
+
+- New command BOOTLOADER: the lamp restarts into the chip's built-in loader, so that Lumiflow
+  can update it without touching the board's buttons.
+- The build now also produces one file to flash at address 0, `lumiflow-lamp-s2mini.bin`.
+
 ## 0.1.0
 
 First version. Role: lamp over USB, on the LOLIN S2 Mini.

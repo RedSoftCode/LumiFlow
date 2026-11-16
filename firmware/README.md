@@ -6,7 +6,7 @@ The only link between the two is the wire protocol, described in [`protocol.md`]
 
 | Role | Board | Status |
 | --- | --- | --- |
-| **Lamp** over USB: one strip plugged into the PC | LOLIN S2 Mini (ESP32-S2) | 0.1.0 |
+| **Lamp** over USB: one strip plugged into the PC | LOLIN S2 Mini (ESP32-S2) | 0.2.0 |
 | Lamp over radio, paired with a bridge | LOLIN S2 Mini | planned, same firmware file |
 | **Bridge**: Ethernet in, radio out, works without the PC | ESP32 with Ethernet | planned |
 
@@ -30,22 +30,28 @@ The only link between the two is the wire protocol, described in [`protocol.md`]
 
 ## Install
 
-1. Download `firmware.bin`, `bootloader.bin` and `partitions.bin` from the latest *Firmware* run
-   (GitHub → Actions → Firmware → Artifacts).
-2. Put the board in download mode: hold **0**, press and release **RST**, release **0**.
-3. Flash with [esptool](https://docs.espressif.com/projects/esptool/) (or its browser version,
-   [esptool-js](https://espressif.github.io/esptool-js/)):
+**From Lumiflow (Linux):** plug the board in, choose *USB* as the type of light and open the
+*Light strip* page. Lumiflow finds the board and offers to install or update it. A board that
+never ran Lumiflow must first be put in install mode: hold **0**, press and release **RST**,
+release **0**; after the install, press **RST** once.
+
+**By hand:**
+
+1. Download `lumiflow-lamp-s2mini.bin` from the latest *Firmware* run (GitHub → Actions →
+   Firmware → Artifacts).
+2. Put the board in install mode: hold **0**, press and release **RST**, release **0**.
+3. Flash it at address 0 with [esptool](https://docs.espressif.com/projects/esptool/) (or its
+   browser version, [esptool-js](https://espressif.github.io/esptool-js/)):
 
    ```
-   esptool.py --chip esp32s2 write_flash 0x1000 bootloader.bin 0x8000 partitions.bin 0x10000 firmware.bin
+   esptool.py --chip esp32s2 write_flash 0x0 lumiflow-lamp-s2mini.bin
    ```
-4. Press **RST**. In Lumiflow choose *USB (HyperSerial)* and the port (`/dev/ttyACM0`).
-
-Installing and updating from the Lumiflow window is planned; these steps will then disappear.
+4. Press **RST**. In Lumiflow choose *USB* and the port (`/dev/ttyACM0`).
 
 ## Settings
 
-Until Lumiflow has its setup assistant, use the small script in `tools/` (stop the sync first):
+The power supply is chosen in Lumiflow (*Light strip* page). The other settings do not have a
+place in the window yet: use the small script in `tools/` (stop the sync first):
 
 ```
 python3 tools/lampctl.py /dev/ttyACM0                 # version and settings
