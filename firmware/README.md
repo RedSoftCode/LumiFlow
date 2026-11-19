@@ -6,7 +6,7 @@ The only link between the two is the wire protocol, described in [`protocol.md`]
 
 | Role | Board | Status |
 | --- | --- | --- |
-| **Lamp** over USB: one strip plugged into the PC | LOLIN S2 Mini (ESP32-S2) | 0.2.0 |
+| **Lamp** over USB: one strip plugged into the PC | LOLIN S2 Mini (ESP32-S2) | 0.2.1 |
 | Lamp over radio, paired with a bridge | LOLIN S2 Mini | planned, same firmware file |
 | **Bridge**: Ethernet in, radio out, works without the PC | ESP32 with Ethernet | planned |
 
@@ -16,6 +16,8 @@ The only link between the two is the wire protocol, described in [`protocol.md`]
 - **Protects the power supply**: when a picture would draw more current than the budget, all
   colors are dimmed by the same factor. The default budget is 2 A, safe for small supplies.
 - **Turns itself off**: fades to black when nothing has been received for 5 seconds.
+- **Shows it is alive**: the board's own LED blinks three times at power-up, then flashes every
+  two seconds, even with no PC.
 - **Nothing to recompile**: data pin, color order, power budget and idle delay are settings kept
   in the board. The number of LEDs is learned from the pictures it receives.
 

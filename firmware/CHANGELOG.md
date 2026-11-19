@@ -2,6 +2,12 @@
 
 The firmware has its own version, independent from the desktop app's. Tags: `firmware-vX.Y.Z`.
 
+## 0.2.1
+
+- The board's own LED (GPIO 15 on the S2 Mini) blinks three times at power-up, then flashes
+  briefly every two seconds. It shows the board has power, even with no PC: a safe way to check
+  a power supply and its polarity through the board's protection diode.
+
 ## 0.2.0
 
 - New command BOOTLOADER: the lamp restarts into the chip's built-in loader, so that Lumiflow
