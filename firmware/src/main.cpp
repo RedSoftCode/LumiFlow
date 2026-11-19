@@ -3,7 +3,8 @@
 // * shows the color frames it receives (AWA format, see protocol.md);
 // * dims the picture when it would need more current than the power supply can give;
 // * fades to black when frames stop coming (PC asleep, app closed, cable unplugged);
-// * keeps its settings in flash; they are changed with control frames, never by recompiling.
+// * keeps its settings in flash; they are changed with control frames, never by recompiling;
+// * blinks the board's own LED while it runs, so that one can see it has power without a PC.
 #include <Arduino.h>
 #include <Adafruit_NeoPixel.h>
 #include <Preferences.h>
@@ -21,6 +22,11 @@
 #endif
 #ifndef LF_DEFAULT_PIN
 #define LF_DEFAULT_PIN 16
+#endif
+// The board's own LED (-1: none). It shows that the board runs: three quick blinks at power-up,
+// then a short flash every two seconds.
+#ifndef LF_STATUS_LED
+#define LF_STATUS_LED -1
 #endif
 
 struct Order {
@@ -51,6 +57,12 @@ static bool lit = false;
 static uint32_t lastFrame = 0, lastFade = 0;
 static bool ledsDirty = false;
 static uint32_t ledsDirtySince = 0;
+static bool statusLed = false;
+
+static void statusTick() {
+  if (!statusLed) return;
+  digitalWrite(LF_STATUS_LED, millis() % 2000 < 60 ? HIGH : LOW);
+}
 
 static bool pinUsable(uint16_t pin) {
 #if CONFIG_IDF_TARGET_ESP32S2
@@ -199,6 +211,16 @@ void setup() {
   strip->begin();
   strip->clear();
   strip->show();
+  statusLed = LF_STATUS_LED >= 0 && LF_STATUS_LED != cfg.pin;
+  if (statusLed) {
+    pinMode(LF_STATUS_LED, OUTPUT);
+    for (int i = 0; i < 3; i++) {
+      digitalWrite(LF_STATUS_LED, HIGH);
+      delay(120);
+      digitalWrite(LF_STATUS_LED, LOW);
+      delay(120);
+    }
+  }
 }
 
 void loop() {
@@ -219,6 +241,7 @@ void loop() {
     }
   }
   idleTick();
+  statusTick();
   // Remember the strip length once it has been stable for a while (spares the flash)
   if (ledsDirty && millis() - ledsDirtySince > 3000) {
     prefs.putUShort("leds", cfg.leds);
