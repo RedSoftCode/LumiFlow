@@ -7,7 +7,8 @@ use serde_json::{json, Value};
 
 pub fn to_json(s: &Settings) -> Value {
     json!({
-        "driver": s.driver, "ip": s.ip, "leds": s.leds, "layout": s.layout, "depth": s.depth,
+        "driver": s.driver, "ip": s.ip, "leds": s.leds, "layout": s.layout, "layout_manual": s.layout_manual,
+        "corner": s.corner, "depth": s.depth,
         "reverse": s.reverse, "rotate": s.rotate, "fps": s.fps, "smooth": s.smooth,
         "attack": s.attack, "saturation": s.saturation, "gain": s.gain, "brightness": s.brightness,
         "black": s.black, "gamma": s.gamma, "warmth": s.warmth,
@@ -45,6 +46,7 @@ pub fn apply_json(s: &mut Settings, v: &Value) {
     string(v, "lang", &mut s.lang);
     string(v, "close_action", &mut s.close_action);
     boolean(v, "reverse", &mut s.reverse);
+    boolean(v, "layout_manual", &mut s.layout_manual);
     boolean(v, "single", &mut s.single);
     boolean(v, "off_on_exit", &mut s.off_on_exit);
     boolean(v, "autostart", &mut s.autostart);
@@ -64,6 +66,7 @@ pub fn apply_json(s: &mut Settings, v: &Value) {
     }
     uint(v, "leds", &mut s.leds);
     uint(v, "rotate", &mut s.rotate);
+    uint(v, "corner", &mut s.corner);
     if let Some(a) = v.get("layout").and_then(Value::as_array) {
         if a.len() == 4 {
             for (i, x) in a.iter().enumerate() {
