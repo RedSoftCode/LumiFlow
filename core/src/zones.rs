@@ -33,6 +33,39 @@ pub fn reorder<T: Clone>(items: &[T], reverse: bool, rotate: usize) -> Vec<T> {
     v
 }
 
+/// Put the zones (or test colors), listed clockwise from the bottom-left corner, in the order the
+/// strip runs: it starts at `corner` (0 bottom-left, 1 top-left, 2 top-right, 3 bottom-right, as
+/// seen from the front), goes clockwise unless `reverse`, then skips `rotate` LEDs.
+pub fn arrange<T: Clone>(
+    items: &[T],
+    layout: [usize; 4],
+    corner: u32,
+    reverse: bool,
+    rotate: usize,
+) -> Vec<T> {
+    let [l, t, r, b] = layout;
+    // where each corner falls in the clockwise list (or in the reversed one)
+    let shift = if reverse {
+        [0, b + r + t, b + r, b]
+    } else {
+        [0, l, l + t, l + t + r]
+    }[(corner % 4) as usize];
+    reorder(items, reverse, shift + rotate)
+}
+
+/// Manual layout: exact LED counts per side. They may not add up to more than `total`: the last
+/// sides are shortened (bottom first) until they fit.
+pub fn fit_layout(layout: [usize; 4], total: usize) -> [usize; 4] {
+    let mut out = layout;
+    let mut extra = out.iter().sum::<usize>().saturating_sub(total);
+    for i in (0..4).rev() {
+        let cut = extra.min(out[i]);
+        out[i] -= cut;
+        extra -= cut;
+    }
+    out
+}
+
 /// Spread `n` LEDs over the 4 sides proportionally to `layout`.
 pub fn scale_layout(layout: [usize; 4], n: usize) -> [usize; 4] {
     let total: usize = layout.iter().sum();
@@ -93,6 +126,33 @@ mod tests {
         }
         assert_eq!(scale_layout([3, 5, 3, 4], 15), [3, 5, 3, 4]);
         assert_eq!(scale_layout([3, 5, 3, 4], 28), [6, 9, 6, 7]);
+    }
+
+    #[test]
+    fn arrange_starts_at_the_chosen_corner() {
+        // ids 0..10 listed clockwise from the bottom-left: left 0-1, top 2-4, right 5-6, bottom 7-9
+        let ids: Vec<usize> = (0..10).collect();
+        let lay = [2, 3, 2, 3];
+        assert_eq!(arrange(&ids, lay, 0, false, 0), ids);
+        assert_eq!(arrange(&ids, lay, 0, true, 0), reorder(&ids, true, 0)); // the old "reverse"
+        assert_eq!(arrange(&ids, lay, 1, false, 0)[0], 2); // top-left, along the top
+        assert_eq!(arrange(&ids, lay, 2, false, 0)[0], 5); // top-right, down the right side
+        assert_eq!(arrange(&ids, lay, 3, false, 0)[0], 7); // bottom-right, along the bottom
+        // bottom-right, up the right side: right bottom-up, then the top right-to-left
+        let up = arrange(&ids, lay, 3, true, 0);
+        assert_eq!(up[..5], [6, 5, 4, 3, 2]);
+        assert_eq!(up[9], 7);
+        assert_eq!(arrange(&ids, lay, 1, true, 0)[..2], [1, 0]); // top-left, down the left side
+        assert_eq!(arrange(&ids, lay, 2, true, 0)[0], 4); // top-right, along the top
+        assert_eq!(arrange(&ids, lay, 0, false, 3)[0], 3); // offset
+    }
+
+    #[test]
+    fn fit_layout_never_exceeds_the_total() {
+        assert_eq!(fit_layout([50, 50, 50, 50], 200), [50, 50, 50, 50]);
+        assert_eq!(fit_layout([50, 50, 50, 60], 200), [50, 50, 50, 50]);
+        assert_eq!(fit_layout([50, 50, 60, 5], 100), [50, 50, 0, 0]);
+        assert_eq!(fit_layout([10, 0, 0, 0], 200), [10, 0, 0, 0]);
     }
 
     #[test]

@@ -9,7 +9,7 @@ use crate::colors::{adjust, smooth_toward, to_u8, Look, Rgbf};
 use crate::drivers::{Driver, Led};
 use crate::sampler::{FrameView, Sampler};
 use crate::settings::{Settings, FPS};
-use crate::zones::{reorder, scale_layout, zone_rects};
+use crate::zones::{arrange, fit_layout, scale_layout, zone_rects};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
@@ -165,7 +165,7 @@ fn hsv(h: f32) -> (f32, f32, f32) {
     }
 }
 
-fn edges(layout: [usize; 4], reverse: bool, rotate: usize) -> Vec<Led> {
+fn edges(layout: [usize; 4], s: &Settings) -> Vec<Led> {
     let base: [[f32; 3]; 4] = [
         [255.0, 0.0, 0.0],
         [0.0, 255.0, 0.0],
@@ -179,7 +179,7 @@ fn edges(layout: [usize; 4], reverse: bool, rotate: usize) -> Vec<Led> {
             colors.push([(b[0] * k) as u8, (b[1] * k) as u8, (b[2] * k) as u8]);
         }
     }
-    reorder(&colors, reverse, rotate)
+    arrange(&colors, layout, s.corner, s.reverse, s.rotate as usize)
 }
 
 fn send(driver: &mut dyn Driver, frame: &[Led], warned: &mut bool, shared: &Mutex<Shared>) {
@@ -210,13 +210,22 @@ fn run(
     // The processing rate depends on the light (wired strips can follow faster than Wi-Fi ones).
     let mut settings = settings;
     settings.fps = info.fps as f32;
-    let leds = if settings.leds == 0 {
+    let declared = if settings.leds == 0 {
         info.default_leds
     } else {
         settings.leds
     }
     .clamp(1, info.max_leds) as usize;
-    let layout = scale_layout(settings.layout.map(|v| v as usize), leds);
+    let manual = fit_layout(settings.layout.map(|v| v as usize), declared);
+    // Manual layout: exactly the LEDs given per side; those left over stay off (not sent).
+    let (layout, leds) = if settings.layout_manual && manual.iter().sum::<usize>() > 0 {
+        (manual, manual.iter().sum())
+    } else {
+        (
+            scale_layout(settings.layout.map(|v| v as usize), declared),
+            declared,
+        )
+    };
     set(shared, |s| s.leds = leds as u32);
 
     let mut captured = false;
@@ -232,8 +241,10 @@ fn run(
         let rects = if settings.single {
             vec![[0.0, 0.0, 1.0, 1.0]]
         } else {
-            reorder(
+            arrange(
                 &zone_rects(layout, settings.depth),
+                layout,
+                settings.corner,
                 settings.reverse,
                 settings.rotate as usize,
             )
@@ -261,7 +272,7 @@ fn run(
         Mode::Rainbow => static_loop(driver.as_mut(), &rainbow(leds), stop, shared),
         Mode::Edges => static_loop(
             driver.as_mut(),
-            &edges(layout, settings.reverse, settings.rotate as usize),
+            &edges(layout, &settings),
             stop,
             shared,
         ),

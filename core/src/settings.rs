@@ -10,8 +10,12 @@ pub struct Settings {
     pub ip: String,
     /// 0 = the driver's default LED count
     pub leds: u32,
-    /// left, top, right, bottom (relative proportions)
+    /// left, top, right, bottom: relative proportions, or exact LED counts when `layout_manual`
     pub layout: [u32; 4],
+    pub layout_manual: bool,
+    /// where the strip starts, seen from the front: 0 bottom-left, 1 top-left, 2 top-right,
+    /// 3 bottom-right. It then runs clockwise, or counterclockwise if `reverse`.
+    pub corner: u32,
     /// thickness of the screen border that is analysed (0.05-0.5)
     pub depth: f32,
     pub reverse: bool,
@@ -50,6 +54,8 @@ impl Default for Settings {
             ip: String::new(),
             leds: 0,
             layout: [3, 5, 3, 4],
+            layout_manual: false,
+            corner: 0,
             depth: 0.15,
             reverse: false,
             rotate: 0,
@@ -94,6 +100,10 @@ impl Settings {
         self.depth = self.depth.clamp(0.05, 0.5);
         self.leds = self.leds.min(1000);
         self.rotate = self.rotate.min(1000);
+        self.corner %= 4;
+        for v in &mut self.layout {
+            *v = (*v).min(1000);
+        }
         if self.layout.iter().sum::<u32>() == 0 {
             self.layout = [3, 5, 3, 4];
         }
