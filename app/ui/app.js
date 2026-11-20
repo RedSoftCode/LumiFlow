@@ -13,7 +13,7 @@ const ICONS = {
 const PRESET_COLORS = {responsive: ["#ff9b5e", "#ff5c9d"], balanced: ["#5fa8ff", "#8d7bff"], soft: ["#7a6cff", "#b06bff"]};
 const DRIVER_COLORS = {govee: ["#4f8bff", "#7a6cff"], wled: ["#ff9b5e", "#ff5c9d"], e131: ["#3fd0b0", "#4f8bff"], artnet: ["#b06bff", "#ff5c9d"],
                        serial: ["#5be38a", "#3fb8d0"]};
-const RESTART_KEYS = new Set(["driver", "ip", "leds", "layout", "depth", "reverse", "rotate", "fps", "smooth",
+const RESTART_KEYS = new Set(["driver", "ip", "leds", "layout", "layout_manual", "corner", "depth", "reverse", "rotate", "fps", "smooth",
                               "attack", "saturation", "gain", "brightness", "single", "preset"]);
 
 let S = {};            // settings
@@ -76,7 +76,10 @@ function renderLamp() {
   const sel = $("lamp-psu");
   if (psu && document.activeElement !== sel) {
     if (!sel.options.length) for (const a of PSU_AMPS) sel.add(new Option("5 V " + a + " A", a * 800));
-    if (![...sel.options].some((o) => +o.value === lamp.max_ma)) sel.add(new Option(lamp.max_ma + " mA", lamp.max_ma));
+    if (![...sel.options].some((o) => +o.value === lamp.max_ma)) {
+      const label = lamp.max_ma === 2000 ? t("psu_factory") : (lamp.max_ma / 1000).toLocaleString(L, {maximumFractionDigits: 1}) + " A";
+      sel.add(new Option(label, lamp.max_ma));
+    }
     sel.value = lamp.max_ma;
   }
 }
@@ -133,6 +136,25 @@ function set(key, value) {
 }
 const drv = () => drivers.find((d) => d.id === S.driver) || drivers[0] || {id: "govee", default_leds: 28, max_leds: 28};
 const effLeds = () => Math.max(1, Math.min(drv().max_leds, S.leds || drv().default_leds));
+// Manual layout: the counts never add up to more than the total (the last sides are shortened).
+function fitLayout(layout, total) {
+  const out = layout.slice();
+  let extra = out.reduce((a, b) => a + b, 0) - total;
+  for (let i = 3; i >= 0 && extra > 0; i--) { const c = Math.min(extra, out[i]); out[i] -= c; extra -= c; }
+  return out;
+}
+// Strip position -> index in the clockwise list from the bottom-left corner (same as the engine).
+function stripOrder(c) {
+  const n = c.reduce((a, b) => a + b, 0), idx = [...Array(n).keys()];
+  if (!n) return idx;
+  const [l, tp, r, b] = c, rev = !!S.reverse;
+  const shift = (rev ? [0, b + r + tp, b + r, b] : [0, l, l + tp, l + tp + r])[(S.corner || 0) % 4];
+  if (rev) idx.reverse();
+  const k = (shift + (S.rotate || 0)) % n;
+  return idx.slice(k).concat(idx.slice(0, k));
+}
+// For each start corner: the way the strip goes [clockwise, counterclockwise], seen from the front.
+const DIRS = [["dir_up", "dir_right"], ["dir_right", "dir_down"], ["dir_down", "dir_left"], ["dir_left", "dir_up"]];
 function scaleLayout(layout, n) {
   const total = layout.reduce((a, b) => a + b, 0) || 1;
   const exact = layout.map((v) => (v * n) / total);
@@ -175,23 +197,40 @@ function ensurePreview(id, counts) {
   el("rect", {x: 70, y: 70, width: 860, height: 480, rx: 16, class: "screen", "fill-opacity": ".35"}, svg);
   const label = el("text", {x: 500, y: 330, class: "scr-label"}, svg);
   label.textContent = "LUMIFLOW";
+  // The glow is made of a few patches per side (each the average of its LEDs): blurring one
+  // shape per LED was too slow with hundreds of LEDs.
   const rects = segRects(counts), leds = [], glows = [];
-  for (const r of rects) {
-    const x = r.side === 2 ? r.x - 130 : r.x, y = r.side === 3 ? r.y - 130 : r.y;
-    const w = r.side === 0 || r.side === 2 ? r.w + 130 : r.w, h = r.side === 1 || r.side === 3 ? r.h + 130 : r.h;
-    glows.push(el("rect", {x, y, width: w, height: h, class: "led idle"}, glow));
-  }
+  let first = 0;
+  counts.forEach((n, side) => {
+    const g = Math.min(n, 8);
+    for (let k = 0; k < g; k++) {
+      const a = first + Math.floor((k * n) / g), b = first + Math.floor(((k + 1) * n) / g);
+      const part = rects.slice(a, b);
+      let x = Math.min(...part.map((r) => r.x)), y = Math.min(...part.map((r) => r.y));
+      let w = Math.max(...part.map((r) => r.x + r.w)) - x, h = Math.max(...part.map((r) => r.y + r.h)) - y;
+      if (side === 2) x -= 130;
+      if (side === 3) y -= 130;
+      if (side === 0 || side === 2) w += 130; else h += 130;
+      const node = el("rect", {x, y, width: w, height: h, class: "led idle"}, glow);
+      glows.push({node, a, b});
+    }
+    first += n;
+  });
   for (const r of rects) leds.push(el("rect", {x: r.x, y: r.y, width: r.w, height: r.h, rx: Math.min(8, r.w / 2, r.h / 2), class: "led idle"}, svg));
   return (previews[id] = {key, leds, glows});
 }
 function paintPreview(id, counts, colors) {
   const p = ensurePreview(id, counts);
-  const live = colors.length === p.leds.length;
+  const live = colors.length === p.leds.length && colors.length > 0;
   p.leds.forEach((n, i) => {
-    if (live) { n.classList.remove("idle"); n.style.fill = colors[i]; p.glows[i].classList.remove("idle"); p.glows[i].style.fill = colors[i]; }
-    else { n.classList.add("idle"); n.style.fill = ""; p.glows[i].classList.add("idle"); p.glows[i].style.fill = ""; p.glows[i].style.opacity = "0"; }
-    if (live) p.glows[i].style.opacity = "1";
+    n.classList.toggle("idle", !live);
+    n.style.fill = live ? colors[i] : "";
   });
+  for (const g of p.glows) {
+    g.node.classList.toggle("idle", !live);
+    g.node.style.fill = live ? hexAvg(colors.slice(g.a, g.b)) : "";
+    g.node.style.opacity = live ? "1" : "0";
+  }
 }
 function hexAvg(list) {
   if (!list.length) return null;
@@ -226,7 +265,7 @@ function renderControls() {
   setRange("brightness", S.brightness, (v) => Math.round(v) + "%");
   setRange("saturation", S.saturation, (v) => Math.round(v * 100) + "%");
   setRange("depth", S.depth, (v) => Math.round(v * 100) + "%");
-  for (const id of ["reverse", "autostart", "off_on_exit", "single"]) {
+  for (const id of ["autostart", "off_on_exit", "single"]) {
     $(id).classList.toggle("on", !!S[id]);
     $(id).setAttribute("aria-checked", !!S[id]);
   }
@@ -237,9 +276,11 @@ function renderControls() {
   document.querySelectorAll("#presets .tile").forEach((b) => b.classList.toggle("sel", b.dataset.p === S.preset));
   document.querySelectorAll("#drivers .tile").forEach((b) => b.classList.toggle("sel", b.dataset.d === S.driver));
   const d = drv(), n = effLeds();
-  document.querySelector('[data-for="leds"] output').textContent = n;
-  document.querySelector('[data-for="rotate"] output').textContent = S.rotate;
-  document.querySelectorAll("[data-layout]").forEach((s) => (s.querySelector("output").textContent = S.layout[+s.dataset.layout]));
+  $("leds").max = d.max_leds;
+  if (document.activeElement !== $("leds")) $("leds").value = n;
+  $("rotate").max = Math.max(0, n - 1);
+  if (document.activeElement !== $("rotate")) $("rotate").value = S.rotate;
+  renderLayout(n);
   $("driver-note").textContent = t("note_" + d.id);
   // a wired strip is addressed by its serial port, network ones by IP
   $("ip").placeholder = d.id === "serial" ? "/dev/ttyACM0" : "192.168.1.50";
@@ -250,18 +291,55 @@ function renderControls() {
   $("calib-hint").textContent = t("calib_hint");
   renderPreviews();
 }
-function counts() { return scaleLayout(S.layout, effLeds()); }
-let painted = "";
+function renderLayout(total) {
+  const manual = !!S.layout_manual, c = counts(), sum = c.reduce((a, b) => a + b, 0);
+  document.querySelectorAll("#lay-mode button").forEach((b) => b.classList.toggle("on", (b.dataset.v === "manual") === manual));
+  document.querySelectorAll("input.side").forEach((inp) => {
+    const i = +inp.dataset.side;
+    inp.readOnly = !manual;
+    if (manual) inp.max = Math.max(0, total - (S.layout.reduce((a, b) => a + b, 0) - S.layout[i]));
+    else inp.removeAttribute("max");
+    if (document.activeElement !== inp) { inp.value = manual ? S.layout[i] : c[i]; inp.classList.remove("bad"); }
+  });
+  $("lay-hint").textContent = t(manual ? "lay_manual_hint" : "lay_auto_hint");
+  $("lay-count").textContent = !manual ? t("lay_auto_count", {n: total})
+    : sum < total ? t("lay_left", {n: sum, total, rest: total - sum}) : t("lay_full", {n: sum, total});
+  const corner = (S.corner || 0) % 4;
+  document.querySelectorAll("#corners button").forEach((b) => b.classList.toggle("on", +b.dataset.c === corner));
+  document.querySelectorAll("#dir button").forEach((b) => {
+    const ccw = b.dataset.v === "ccw";
+    b.textContent = t(DIRS[corner][ccw ? 1 : 0]);
+    b.classList.toggle("on", ccw === !!S.reverse);
+  });
+}
+function counts() {
+  const n = effLeds();
+  if (S.layout_manual) {
+    const m = fitLayout(S.layout, n);
+    if (m.some((v) => v > 0)) return m;
+  }
+  return scaleLayout(S.layout, n);
+}
+let painted = "", bgAt = 0;
 function renderPreviews() {
   if (!loaded) return;
-  const c = counts(), colors = snap.colors || [];
-  // the blurred previews are costly to repaint: skip it while nothing changed (still screen)
-  const key = c.join(",") + "|" + colors.join("");
-  if (key === painted) return;
-  painted = key;
-  paintPreview("pv-main", c, colors);
-  paintPreview("pv-strip", c, colors);
-  paintBackground(c, colors);
+  const c = counts(), raw = snap.colors || [], n = c.reduce((a, b) => a + b, 0);
+  // the engine sends colors in strip order; the previews draw them side by side
+  let colors = [];
+  if (raw.length === n && n > 0) {
+    colors = new Array(n);
+    stripOrder(c).forEach((bi, k) => (colors[bi] = raw[k]));
+  }
+  // only the preview on screen is painted, and only when something changed (still screen)
+  const id = showPage.cur === "strip" ? "pv-strip" : showPage.cur === "sync" ? "pv-main" : null;
+  const key = id + "|" + c.join(",") + "|" + [S.corner, S.reverse, S.rotate].join(",") + "|" + raw.join("");
+  if (key !== painted) {
+    painted = key;
+    if (id) paintPreview(id, c, colors);
+  }
+  // the background follows the screen a few times a second at most
+  const now = Date.now();
+  if (now - bgAt > 400) { bgAt = now; paintBackground(c, colors); }
 }
 function renderStatus() {
   const st = snap.state || {}, mode = st.mode || "sync";
@@ -366,21 +444,45 @@ function bind() {
   $("test-rainbow").onclick = () => toggleMode("rainbow");
   $("test-edges").onclick = () => toggleMode("edges");
   for (const id of ["brightness", "saturation", "depth"]) $(id).oninput = (e) => set(id, parseFloat(e.target.value));
-  for (const id of ["reverse", "autostart", "off_on_exit", "single"]) $(id).onclick = () => set(id, !S[id]);
+  for (const id of ["autostart", "off_on_exit", "single"]) $(id).onclick = () => set(id, !S[id]);
   $("ip").oninput = (e) => set("ip", e.target.value.trim());
   $("lamp-install").onclick = lampInstall;
   $("lamp-psu").onchange = (e) => lampPower(+e.target.value);
   document.querySelectorAll("#lang button").forEach((b) => (b.onclick = () => { L = b.dataset.v; set("lang", L); renderStatic(); }));
-  document.querySelectorAll(".stepper").forEach((s) => s.querySelectorAll("button").forEach((b) => (b.onclick = () => {
-    const d = +b.dataset.d;
-    if (s.dataset.for === "leds") set("leds", Math.max(1, Math.min(drv().max_leds, effLeds() + d)));
-    else if (s.dataset.for === "rotate") set("rotate", Math.max(0, Math.min(effLeds() - 1, S.rotate + d)));
-    else {
-      const lay = S.layout.slice(), i = +s.dataset.layout;
-      lay[i] = Math.max(0, Math.min(40, lay[i] + d));
-      if (lay.reduce((a, b) => a + b, 0) > 0) set("layout", lay);
-    }
-  })));
+  // Numbers are typed, and applied when the field is left or Enter is pressed (not at each key).
+  const onCommit = (inp, fn) => {
+    inp.onchange = () => fn(inp);
+    inp.onkeydown = (e) => { if (e.key === "Enter") inp.blur(); };
+  };
+  onCommit($("leds"), (inp) => {
+    const v = Math.min(drv().max_leds, Math.round(+inp.value));
+    if (!(v >= 1)) { renderControls(); return; }
+    if (S.layout_manual) S.layout = fitLayout(S.layout, v);
+    set("leds", v);
+  });
+  onCommit($("rotate"), (inp) => set("rotate", Math.max(0, Math.min(effLeds() - 1, Math.round(+inp.value) || 0))));
+  document.querySelectorAll("input.side").forEach((inp) => {
+    inp.oninput = () => inp.classList.toggle("bad", inp.max !== "" && +inp.value > +inp.max);
+    onCommit(inp, () => {
+      if (!S.layout_manual) return;
+      const i = +inp.dataset.side, max = +inp.max;
+      let v = Math.max(0, Math.round(+inp.value) || 0);
+      if (v > max) { v = max; toast(t("lay_capped", {n: max})); }
+      const lay = S.layout.slice();
+      lay[i] = v;
+      set("layout", lay);
+    });
+  });
+  document.querySelectorAll("#lay-mode button").forEach((b) => (b.onclick = () => {
+    const manual = b.dataset.v === "manual";
+    if (manual === !!S.layout_manual) return;
+    // start from what is shown: the automatic counts become the manual ones (and back, the
+    // manual counts become the proportions)
+    if (manual) S.layout = scaleLayout(S.layout, effLeds());
+    set("layout_manual", manual);
+  }));
+  document.querySelectorAll("#corners button").forEach((b) => (b.onclick = () => set("corner", +b.dataset.c)));
+  document.querySelectorAll("#dir button").forEach((b) => (b.onclick = () => set("reverse", b.dataset.v === "ccw")));
   document.querySelectorAll("#close_action button").forEach((b) => (b.onclick = () => set("close_action", b.dataset.v)));
   const answer = async (action) => {
     $("modal").hidden = true;

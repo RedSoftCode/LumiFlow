@@ -4,6 +4,7 @@
   --acc:#8d7bff; --acc2:#5fa8ff; --warn:#ff6b7d; --ok:#4fdca0;
   --r:22px; --sh:0 18px 50px rgba(0,0,0,.35);
   --cl:#3b3f66; --ct:#5a3f7a; --cr:#2f5c8a; --cb:#6a3b5e; /* live side colors, set from JS */
+  color-scheme:dark;
 }
 *{box-sizing:border-box;margin:0}
 html,body{height:100%}
@@ -13,21 +14,21 @@ body{background:var(--bg);color:var(--fg);font:15px/1.45 "Inter","Segoe UI",syst
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 input{font:inherit;color:inherit}
 
-/* ---------- live blurred background ---------- */
+/* ---------- live background ----------
+   Soft gradients rather than blur filters: they look the same and cost almost nothing to repaint
+   (blurred layers were redrawn several times a second and made the window lag). */
 .bg{position:fixed;inset:0;overflow:hidden;z-index:0}
-.blob{position:absolute;width:62vmax;height:62vmax;border-radius:50%;filter:blur(110px);opacity:.5;
-  transition:background .35s linear,opacity .6s}
-.b-top{left:50%;top:-44vmax;transform:translateX(-50%);background:var(--ct)}
-.b-bottom{left:50%;bottom:-44vmax;transform:translateX(-50%);background:var(--cb)}
-.b-left{left:-46vmax;top:50%;transform:translateY(-50%);background:var(--cl)}
-.b-right{right:-46vmax;top:50%;transform:translateY(-50%);background:var(--cr)}
+.blob{position:absolute;width:80vmax;height:80vmax;border-radius:50%;opacity:.55;transition:opacity .6s}
+.b-top{left:50%;top:-52vmax;transform:translateX(-50%);background:radial-gradient(closest-side,var(--ct),transparent)}
+.b-bottom{left:50%;bottom:-52vmax;transform:translateX(-50%);background:radial-gradient(closest-side,var(--cb),transparent)}
+.b-left{left:-54vmax;top:50%;transform:translateY(-50%);background:radial-gradient(closest-side,var(--cl),transparent)}
+.b-right{right:-54vmax;top:50%;transform:translateY(-50%);background:radial-gradient(closest-side,var(--cr),transparent)}
 body.idle .blob{opacity:.28}
 
 /* ---------- layout ---------- */
 .app{position:relative;z-index:1;display:grid;grid-template-columns:210px 1fr;height:100vh}
 .nav{display:flex;flex-direction:column;padding:26px 14px 18px;gap:26px;
-  background:rgba(8,9,14,.45);backdrop-filter:blur(30px) saturate(150%);-webkit-backdrop-filter:blur(30px) saturate(150%);
-  border-right:1px solid var(--line)}
+  background:rgba(8,9,14,.6);border-right:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:11px;padding:0 10px;font-size:18px;letter-spacing:.2px}
 .logo{width:26px;height:26px;border-radius:50%;flex:none;
   background:conic-gradient(from 200deg,#ff9b5e,#ff5c9d,#8d7bff,#5fa8ff,#ff9b5e);
@@ -48,8 +49,7 @@ h1{font-size:28px;font-weight:650;letter-spacing:-.4px}
 .sec{font-size:12.5px;font-weight:600;text-transform:uppercase;letter-spacing:.09em;color:var(--faint);margin:26px 4px 10px}
 
 /* ---------- glass ---------- */
-.glass{background:var(--glass);border:1px solid var(--line);border-radius:var(--r);
-  backdrop-filter:blur(26px) saturate(160%);-webkit-backdrop-filter:blur(26px) saturate(160%);box-shadow:var(--sh)}
+.glass{background:var(--glass);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh)}
 .panel{padding:8px 22px;margin-top:12px}
 .stage{position:relative;padding:14px 18px 18px;display:flex;flex-direction:column;align-items:center}
 .preview{width:100%;max-width:520px;height:auto;overflow:visible}
@@ -57,7 +57,7 @@ h1{font-size:28px;font-weight:650;letter-spacing:-.4px}
 
 /* ---------- status pill ---------- */
 .pill{display:flex;align-items:center;gap:9px;padding:8px 15px;border-radius:99px;background:var(--glass);
-  border:1px solid var(--line);backdrop-filter:blur(20px);color:var(--mut);font-size:13.5px}
+  border:1px solid var(--line);color:var(--mut);font-size:13.5px}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--faint)}
 .pill.run .dot{background:var(--ok);box-shadow:0 0 10px var(--ok)}
 .pill.busy .dot{background:#ffc15e;animation:pulse 1s infinite}
@@ -76,7 +76,6 @@ h1{font-size:28px;font-weight:650;letter-spacing:-.4px}
 
 /* ---------- preview svg ---------- */
 .screen{fill:rgba(10,11,17,.7);stroke:rgba(255,255,255,.14);stroke-width:2}
-.led{transition:fill .12s linear}
 .led.idle{fill:rgba(255,255,255,.11)}
 .glowg{filter:blur(34px);opacity:.55}
 .scr-label{fill:rgba(255,255,255,.22);font-size:34px;font-weight:600;text-anchor:middle;letter-spacing:.05em}
@@ -114,8 +113,24 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 .field>span{color:var(--fg)}
 input[type=text]{width:220px;padding:10px 14px;border-radius:12px;background:rgba(255,255,255,.07);border:1px solid var(--line);
   outline:none;text-align:right;user-select:text;transition:border-color .2s,box-shadow .2s}
-select{padding:10px 14px;border-radius:12px;background:rgba(255,255,255,.07);border:1px solid var(--line);outline:none;color:inherit;font:inherit}
-select option{color:#111}
+select{padding:10px 36px 10px 14px;border-radius:12px;background-color:#1d1e29;color:var(--fg);border:1px solid var(--line);
+  outline:none;font:inherit;-webkit-appearance:none;appearance:none;cursor:pointer;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23f4f5fa' stroke-width='1.6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 13px center;background-size:12px 8px}
+select:focus{border-color:var(--acc)}
+select option{background:#1d1e29;color:var(--fg)}
+input.num{width:110px;padding:10px 14px;border-radius:12px;background:rgba(255,255,255,.07);border:1px solid var(--line);
+  outline:none;text-align:right;user-select:text;font-variant-numeric:tabular-nums;-moz-appearance:textfield}
+input.num:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(141,123,255,.25)}
+input.num:read-only{opacity:.55;cursor:default}
+input.num.bad{border-color:var(--warn)}
+.corners{position:relative;width:220px;height:140px;margin:14px auto 4px}
+.mini-screen{position:absolute;inset:18px;border-radius:10px;background:rgba(10,11,17,.7);border:2px solid rgba(255,255,255,.18)}
+.corners button{position:absolute;width:30px;height:30px;border-radius:50%;background:#2a2b38;border:2px solid rgba(255,255,255,.3);
+  transition:background .2s,transform .15s}
+.corners button:hover{transform:scale(1.1)}
+.corners button.on{background:linear-gradient(135deg,var(--acc2),var(--acc));border-color:#fff;box-shadow:0 0 14px rgba(141,123,255,.6)}
+.c-tl{left:3px;top:3px}.c-tr{right:3px;top:3px}.c-bl{left:3px;bottom:3px}.c-br{right:3px;bottom:3px}
 #lamp-actions{margin:0 0 14px}
 input[type=text]:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(141,123,255,.25)}
 .hint{color:var(--faint);font-size:12.5px;padding:0 0 14px;margin-top:-6px;line-height:1.4;border-bottom:1px solid var(--line)}

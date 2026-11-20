@@ -73,7 +73,7 @@
         </div>
         <div class="field">
           <span data-i="leds"></span>
-          <div class="stepper" data-for="leds"><button data-d="-1">−</button><output></output><button data-d="1">+</button></div>
+          <input type="number" class="num" id="leds" min="1" step="1" inputmode="numeric">
         </div>
         <p class="hint" id="leds-hint"></p>
       </div>
@@ -88,18 +88,31 @@
         <p class="hint center" id="calib-hint"></p>
       </div>
 
+      <div class="glass panel" id="layout-panel">
+        <div class="field"><span data-i="lay_mode"></span>
+          <div class="segc" id="lay-mode"><button data-v="auto" data-i="lay_auto"></button><button data-v="manual" data-i="lay_manual"></button></div></div>
+        <p class="hint" id="lay-hint"></p>
+        <div class="field"><span data-i="l_top"></span><input type="number" class="num side" data-side="1" min="0" step="1" inputmode="numeric"></div>
+        <div class="field"><span data-i="l_right"></span><input type="number" class="num side" data-side="2" min="0" step="1" inputmode="numeric"></div>
+        <div class="field"><span data-i="l_bottom"></span><input type="number" class="num side" data-side="3" min="0" step="1" inputmode="numeric"></div>
+        <div class="field"><span data-i="l_left"></span><input type="number" class="num side" data-side="0" min="0" step="1" inputmode="numeric"></div>
+        <p class="hint" id="lay-count"></p>
+      </div>
+
       <div class="glass panel">
-        <div class="field"><span data-i="l_left"></span>
-          <div class="stepper" data-layout="0"><button data-d="-1">−</button><output></output><button data-d="1">+</button></div></div>
-        <div class="field"><span data-i="l_top"></span>
-          <div class="stepper" data-layout="1"><button data-d="-1">−</button><output></output><button data-d="1">+</button></div></div>
-        <div class="field"><span data-i="l_right"></span>
-          <div class="stepper" data-layout="2"><button data-d="-1">−</button><output></output><button data-d="1">+</button></div></div>
-        <div class="field"><span data-i="l_bottom"></span>
-          <div class="stepper" data-layout="3"><button data-d="-1">−</button><output></output><button data-d="1">+</button></div></div>
-        <div class="field"><span data-i="rotate"></span>
-          <div class="stepper" data-for="rotate"><button data-d="-1">−</button><output></output><button data-d="1">+</button></div></div>
-        <div class="field"><span data-i="reverse"></span><button class="switch" id="reverse" role="switch"></button></div>
+        <div class="field col">
+          <span data-i="start_corner"></span>
+          <div class="corners" id="corners">
+            <div class="mini-screen"></div>
+            <button data-c="1" class="c-tl"></button><button data-c="2" class="c-tr"></button>
+            <button data-c="0" class="c-bl"></button><button data-c="3" class="c-br"></button>
+          </div>
+          <p class="hint" data-i="front_hint"></p>
+        </div>
+        <div class="field"><span data-i="direction"></span>
+          <div class="segc" id="dir"><button data-v="cw"></button><button data-v="ccw"></button></div></div>
+        <div class="field"><span data-i="rotate"></span><input type="number" class="num" id="rotate" min="0" step="1" inputmode="numeric"></div>
+        <p class="hint" data-i="rotate_hint"></p>
       </div>
     </section>
 
