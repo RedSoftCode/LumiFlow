@@ -14,17 +14,23 @@
 namespace lf {
 
 const uint16_t MAX_LEDS = 1000;
-const uint8_t MAX_CONTROL = 32;
+const uint8_t MAX_CONTROL = 128;
 
-const uint8_t CMD_HELLO = 1; // no payload; the lamp answers with its info line
-const uint8_t CMD_SET = 2;   // payload: key, value (u16, little endian)
-const uint8_t CMD_RESET = 3; // no payload; back to default settings
-const uint8_t CMD_BOOTLOADER = 4; // no payload; restart into the chip's loader (firmware install)
+const uint8_t CMD_HELLO = 1;      // no payload; the lamp answers with its info line
+const uint8_t CMD_SET = 2;        // payload: key, value (u16, little endian)
+const uint8_t CMD_RESET = 3;      // no payload; back to default settings
+const uint8_t CMD_BOOTLOADER = 4; // no payload; restart into the chip's loader
+const uint8_t CMD_SET_STR = 5;    // payload: key, utf-8 bytes (Wi-Fi / MQTT)
 
-const uint8_t KEY_PIN = 1;     // GPIO of the strip's data line
-const uint8_t KEY_ORDER = 2;   // color order, index in "GRB RGB BRG RBG GBR BGR"
-const uint8_t KEY_MAX_MA = 3;  // power supply budget in mA (0 = no limit)
-const uint8_t KEY_IDLE_MS = 4; // fade to black after this long without a frame (0 = never)
+const uint8_t KEY_PIN = 1;        // GPIO of the strip's data line
+const uint8_t KEY_ORDER = 2;      // color order, index in "GRB RGB BRG RBG GBR BGR"
+const uint8_t KEY_MAX_MA = 3;     // power supply budget in mA (0 = no limit)
+const uint8_t KEY_IDLE_MS = 4;    // fade to black after this long without a frame (0 = never)
+const uint8_t KEY_MQTT_PORT = 5;  // MQTT broker port (u16, default 1883)
+
+const uint8_t KEY_WIFI_SSID = 10; // Wi-Fi SSID (string)
+const uint8_t KEY_WIFI_PASS = 11; // Wi-Fi password (string)
+const uint8_t KEY_MQTT_HOST = 12; // MQTT broker IP/host (string)
 
 enum class Event : uint8_t { None, Frame, Control };
 
