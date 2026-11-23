@@ -12,7 +12,7 @@ pub mod settings;
 pub mod tty;
 pub mod zones;
 
-pub use drivers::{driver_infos, make_driver, Driver, DriverInfo};
+pub use drivers::{driver_infos, make_driver, make_output, Driver, DriverInfo};
 pub use engine::{Engine, FakeSource, FrameSource, Mode, Shared};
 pub use sampler::{FrameView, Mailbox, Pacer, Sampler};
 pub use settings::Settings;

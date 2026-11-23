@@ -12,8 +12,8 @@ const ICONS = {
 };
 const PRESET_COLORS = {responsive: ["#ff9b5e", "#ff5c9d"], balanced: ["#5fa8ff", "#8d7bff"], soft: ["#7a6cff", "#b06bff"]};
 const DRIVER_COLORS = {govee: ["#4f8bff", "#7a6cff"], wled: ["#ff9b5e", "#ff5c9d"], e131: ["#3fd0b0", "#4f8bff"], artnet: ["#b06bff", "#ff5c9d"],
-                       serial: ["#5be38a", "#3fb8d0"]};
-const RESTART_KEYS = new Set(["driver", "ip", "leds", "layout", "layout_manual", "corner", "depth", "reverse", "rotate", "fps", "smooth",
+                       serial: ["#5be38a", "#3fb8d0"], bridge: ["#ffb35e", "#b06bff"]};
+const RESTART_KEYS = new Set(["driver", "ip", "bridge", "leds", "layout", "layout_manual", "corner", "depth", "reverse", "rotate", "fps", "smooth",
                               "attack", "saturation", "gain", "brightness", "single", "preset"]);
 
 let S = {};            // settings
@@ -270,6 +270,7 @@ function renderControls() {
     $(id).setAttribute("aria-checked", !!S[id]);
   }
   if (document.activeElement !== $("ip")) $("ip").value = S.ip;
+  if (document.activeElement !== $("bridge")) $("bridge").value = S.bridge || "";
   document.querySelectorAll("#lang button").forEach((b) => b.classList.toggle("on", b.dataset.v === L));
   document.querySelectorAll("#close_action button").forEach((b) => b.classList.toggle("on", b.dataset.v === S.close_action));
   $("close-field").hidden = !snap.tray;
@@ -446,6 +447,7 @@ function bind() {
   for (const id of ["brightness", "saturation", "depth"]) $(id).oninput = (e) => set(id, parseFloat(e.target.value));
   for (const id of ["autostart", "off_on_exit", "single"]) $(id).onclick = () => set(id, !S[id]);
   $("ip").oninput = (e) => set("ip", e.target.value.trim());
+  $("bridge").oninput = (e) => set("bridge", e.target.value.trim());
   $("lamp-install").onclick = lampInstall;
   $("lamp-psu").onchange = (e) => lampPower(+e.target.value);
   document.querySelectorAll("#lang button").forEach((b) => (b.onclick = () => { L = b.dataset.v; set("lang", L); renderStatic(); }));

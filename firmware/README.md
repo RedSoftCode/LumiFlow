@@ -6,9 +6,23 @@ The only link between the two is the wire protocol, described in [`protocol.md`]
 
 | Role | Board | Status |
 | --- | --- | --- |
-| **Lamp** over USB: one strip plugged into the PC | LOLIN S2 Mini (ESP32-S2) | 0.2.1 |
-| Lamp over radio, paired with a bridge | LOLIN S2 Mini | planned, same firmware file |
-| **Bridge**: Ethernet in, radio out, works without the PC | ESP32 with Ethernet | planned |
+| **Lamp** over USB or authenticated MQTT: one strip | LOLIN S2 Mini (ESP32-S2) | 0.4.0 |
+| **Radio lamp**, paired with a bridge (same firmware file) | S2 Mini, ESP32-C3 SuperMini | 0.4.0, not yet tried on hardware |
+| **Bridge**: Ethernet in, radio out, works without the PC | WT32-ETH01, Olimex ESP32-POE | 0.4.0, not yet tried on hardware |
+
+## Bridge and radio lamps
+
+1. Flash `lumiflow-bridge-wt32eth01.bin` (or `-olimexpoe`) on the bridge, plug it into the box
+   with a network cable, find its address in the box's device list and open `http://<address>/`
+   within 10 minutes of powering it. Choose the page's password (user `admin`), then enter the
+   MQTT server (focus-server's address), user `lumiflow` and its password, and save. From then on
+   the page asks for that password; without one set, it stays closed after the first 10 minutes.
+2. Flash `lumiflow-lamp-c3mini.bin` (or the S2 Mini file) on each lamp.
+3. Start pairing on the bridge (Focus Home, or MQTT `focushome/bridge/<id>/cmd` `{"pair":120}`),
+   then hold the lamp's BOOT button 3 s: it breathes blue while it looks for the bridge and
+   flashes green when it is paired. Each lamp then appears in Home Assistant as its own light.
+4. In Lumiflow, enter the bridge's address in *Light strip > Lumiflow bridge*: the lamps of the
+   active entertainment area follow the screen with the USB strip.
 
 ## What the lamp does
 
@@ -49,6 +63,20 @@ release **0**; after the install, press **RST** once.
    esptool.py --chip esp32s2 write_flash 0x0 lumiflow-lamp-s2mini.bin
    ```
 4. Press **RST**. In Lumiflow choose *USB* and the port (`/dev/ttyACM0`).
+
+## Local MQTT control of a Wi-Fi strip
+
+A strip that is not paired with a bridge (the desk strip, for instance) can join Wi-Fi and appear
+in Home Assistant by itself through MQTT discovery. Radio lamps do not use this: they go through
+their bridge (see above). Set Wi-Fi and broker credentials over USB with `tools/lampctl.py`; password values are
+prompted interactively and are not echoed. Each string setting reboots the board, so the utility
+reopens the port before applying the next one.
+
+Example: `python3 tools/lampctl.py /dev/ttyACM0 --wifi-ssid Maison --wifi-pass --mqtt-host 192.168.1.175 --mqtt-user lumiflow --mqtt-pass`
+
+This firmware uses unencrypted MQTT over the private LAN. Use a unique broker password, keep
+1883 off the Internet, and do not send credentials across a public or guest network. Wi-Fi and
+MQTT settings are stored in the ESP32's non-volatile memory.
 
 ## Settings
 

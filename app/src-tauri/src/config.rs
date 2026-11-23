@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 
 pub fn to_json(s: &Settings) -> Value {
     json!({
-        "driver": s.driver, "ip": s.ip, "leds": s.leds, "layout": s.layout, "layout_manual": s.layout_manual,
+        "driver": s.driver, "ip": s.ip, "bridge": s.bridge, "leds": s.leds, "layout": s.layout, "layout_manual": s.layout_manual,
         "corner": s.corner, "depth": s.depth,
         "reverse": s.reverse, "rotate": s.rotate, "fps": s.fps, "smooth": s.smooth,
         "attack": s.attack, "saturation": s.saturation, "gain": s.gain, "brightness": s.brightness,
@@ -42,6 +42,7 @@ fn uint(v: &Value, key: &str, out: &mut u32) {
 pub fn apply_json(s: &mut Settings, v: &Value) {
     string(v, "driver", &mut s.driver);
     string(v, "ip", &mut s.ip);
+    string(v, "bridge", &mut s.bridge);
     string(v, "preset", &mut s.preset);
     string(v, "lang", &mut s.lang);
     string(v, "close_action", &mut s.close_action);
