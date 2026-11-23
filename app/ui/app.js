@@ -54,39 +54,108 @@ function toast(msg) {
 }
 
 /* ---------------------------------------------------------------- USB board */
-// A board with the Lumiflow firmware is found, installed, updated and set up from here.
-let lamp = null, lampBusy = false, installing = false, installPct = 0;
+// A board with the Lumiflow firmware is found, installed, updated and set up from here
+// (Configuration page): its state, its power supply and its Wi-Fi / MQTT settings.
+let lamp = null, lampBusy = false, installing = false, installPct = 0, lampScanned = false;
 const PSU_AMPS = [2, 3, 4, 5, 8, 10, 15, 20]; // the board gets 80 % of the supply as its budget
+const MA_PER_LED = 60;                        // a WS2812B LED in full white
+const BOARD_NAMES = {s2mini: "LOLIN S2 Mini", c3: "ESP32-C3 SuperMini", lamp_c3: "ESP32-C3 SuperMini"};
+const amps = (ma) => (ma / 1000).toLocaleString(L, {maximumFractionDigits: 1}) + " A";
+function setState(id, [cls, text]) {
+  const e = $(id);
+  e.className = "state" + (cls ? " " + cls : "");
+  e.textContent = text;
+}
+const isSerial = () => !!TAURI && loaded && drv().id === "serial";
+
+/* Sections of the Configuration page open and close. What the user chose is remembered;
+   until then a section opens by itself only when something in it needs attention. */
+const ACC_KEY = "lumiflow.acc", accDone = new Set();
+function accSaved() { try { return JSON.parse(localStorage.getItem(ACC_KEY)) || {}; } catch (e) { return {}; } }
+function accSet(key, open, remember) {
+  const el = document.querySelector(`.acc[data-acc="${key}"]`);
+  if (!el) return;
+  el.classList.toggle("open", open);
+  el.querySelector(".acc-head").setAttribute("aria-expanded", open);
+  if (remember) { try { localStorage.setItem(ACC_KEY, JSON.stringify({...accSaved(), [key]: open})); } catch (e) {} }
+}
+function accDefault(key, open) {
+  if (accDone.has(key)) return;
+  accDone.add(key);
+  const saved = accSaved()[key];
+  accSet(key, saved === undefined ? open : saved, false);
+}
+function accSum(key, pill, text) {
+  const e = $("sum-" + key);
+  if (!e) return;
+  e.textContent = "";
+  if (pill) { const sp = document.createElement("span"); sp.className = "state" + (pill[0] ? " " + pill[0] : ""); sp.textContent = pill[1]; e.append(sp); }
+  if (text) e.append(text);
+}
 function renderLamp() {
-  const show = !!TAURI && loaded && drv().id === "serial";
-  $("lamp").hidden = !show;
-  if (!show) return;
+  const serial = isSerial();
+  $("board-sections").hidden = !serial;
+  $("net-sections").hidden = !serial;
+  renderSummary();
+  if (!serial) return;
   const isLamp = lamp && lamp.kind === "lamp";
-  let msg = t("lamp_none"), action = "";
-  if (installing) msg = t("lamp_installing", {p: installPct});
-  else if (lampBusy) msg = (isLamp ? t("lamp_ok", {fw: lamp.fw, leds: lamp.leds}) + " " : "") + t("lamp_busy");
-  else if (isLamp) { msg = t("lamp_ok", {fw: lamp.fw, leds: lamp.leds}); if (lamp.update) action = t("lamp_update", {v: lamp.bundled}); }
-  else if (lamp && lamp.kind === "new") { msg = t("lamp_new"); if (lamp.bundled) action = t("lamp_install"); }
-  else if (lamp) msg = t("lamp_other");
+  let state = ["", t("st_none")], msg = t("lamp_none"), action = "";
+  if (installing) { state = ["warn", t("st_installing")]; msg = t("lamp_installing", {p: installPct}); }
+  else if (lampBusy) { state = ["warn", t("st_busy")]; msg = t("lamp_busy"); }
+  else if (isLamp) {
+    state = ["ok", t("st_ok")];
+    msg = t("lamp_info", {board: BOARD_NAMES[lamp.board] || lamp.board, fw: lamp.fw, port: lamp.port});
+    if (lamp.update) { action = t("lamp_update", {v: lamp.bundled}); msg += " " + t("lamp_update_avail", {v: lamp.bundled}); }
+  } else if (lamp && lamp.kind === "new") { state = ["warn", t("st_new")]; msg = t("lamp_new"); if (lamp.bundled) action = t("lamp_install"); }
+  else if (lamp) { state = ["bad", t("st_other")]; msg = t("lamp_other"); }
+  setState("lamp-state", state);
+  accSum("board", [state[0], isLamp ? state[1] + " · " + (lamp.max_ma ? amps(lamp.max_ma) : t("pw_nolimit")) : state[1]]);
+  if (lampScanned && !lampBusy) accDefault("board", !isLamp || !!lamp.update);
   $("lamp-status").textContent = msg;
   $("lamp-actions").hidden = !action || installing;
   $("lamp-install").textContent = action;
-  const psu = isLamp && !lampBusy && !installing;
-  $("lamp-psu-field").hidden = !psu;
-  const sel = $("lamp-psu");
-  if (psu && document.activeElement !== sel) {
+  renderPower(isLamp);
+  renderNet(isLamp);
+}
+function renderPower(isLamp) {
+  const sel = $("lamp-psu"), can = isLamp && !lampBusy && !installing;
+  sel.disabled = !can;
+  if (isLamp && document.activeElement !== sel) {
     if (!sel.options.length) for (const a of PSU_AMPS) sel.add(new Option("5 V " + a + " A", a * 800));
     if (![...sel.options].some((o) => +o.value === lamp.max_ma)) {
-      const label = lamp.max_ma === 2000 ? t("psu_factory") : (lamp.max_ma / 1000).toLocaleString(L, {maximumFractionDigits: 1}) + " A";
+      const label = lamp.max_ma === 2000 ? t("psu_factory") : lamp.max_ma === 0 ? t("pw_nolimit") : amps(lamp.max_ma);
       sel.add(new Option(label, lamp.max_ma));
     }
     sel.value = lamp.max_ma;
   }
+  const need = effLeds() * MA_PER_LED, v = $("pw-verdict");
+  if (!isLamp) { v.textContent = t("pw_unknown"); return; }
+  const limit = lamp.max_ma;
+  v.textContent = limit === 0 ? t("pw_v_nolimit", {need: amps(need)})
+    : t("pw_line", {limit: amps(limit), need: amps(need)}) + " " +
+      (limit >= need ? t("pw_v_ok") : t("pw_v_dim", {limit: amps(limit), pct: Math.round((limit / need) * 100)}));
+}
+// The line under the "Configure" button of the Light strip page.
+function renderSummary() {
+  if (!loaded) return;
+  const parts = [t("cfg_leds", {n: effLeds()})];
+  if (isSerial()) {
+    if (lampBusy) parts.push(t("st_busy"));
+    else if (!lamp || lamp.kind !== "lamp") parts.push(t("cfg_no_board"));
+    else {
+      parts.push(t("cfg_fw", {fw: lamp.fw}));
+      if (lamp.network && !lamp.paired) parts.push(lamp.mqtt ? t("cfg_net_ok") : lamp.wifi ? t("cfg_mqtt_off") : t("cfg_wifi_off"));
+      if (lamp.update) parts.push(t("cfg_update"));
+    }
+  }
+  $("cfg-summary").textContent = parts.join(" · ");
 }
 async function lampScan() {
-  if (!TAURI || !loaded || installing || document.hidden || drv().id !== "serial" || showPage.cur !== "strip") return;
+  if (!TAURI || !loaded || installing || net.saving || document.hidden || drv().id !== "serial") return;
+  if (showPage.cur !== "strip" && showPage.cur !== "config") return;
   try {
     const r = await TAURI("lamp_scan");
+    lampScanned = true;
     lampBusy = !!r.busy;
     if (!r.busy) {
       lamp = r.boards.find((b) => b.kind === "lamp") || r.boards.find((b) => b.kind === "new") || r.boards[0] || null;
@@ -112,9 +181,91 @@ async function lampPower(value) {
   try {
     const r = await TAURI("lamp_set", {port: lamp.port, key: "max_ma", value});
     lamp.max_ma = r.max_ma;
+    toast(t("saved"));
   } catch (e) { toast(String(e)); }
   $("lamp-psu").blur();
   renderLamp();
+}
+
+/* Wi-Fi and MQTT (Home Assistant / Focus Home). The board never tells its passwords, nor even
+   its network name: what was last sent is remembered here (passwords excepted). */
+const net = {saving: false, done: 0, total: 0, filled: false, open: null};
+const NET_KEY = "lumiflow.net";
+const NET_FIELDS = {ssid: "net-ssid", host: "net-host", port: "net-port", user: "net-user"};
+function netSaved() { try { return JSON.parse(localStorage.getItem(NET_KEY)) || {}; } catch (e) { return {}; } }
+function renderNet(isLamp) {
+  if (!net.filled) {
+    const saved = netSaved();
+    for (const [k, id] of Object.entries(NET_FIELDS)) $(id).value = saved[k] || "";
+    net.filled = true;
+  }
+  const ok = isLamp && lamp.network, paired = isLamp && lamp.paired;
+  let wifi = ["", "—"], mqtt = ["", "—"], hint;
+  if (!isLamp) hint = lampBusy ? t("lamp_busy") : t("net_need_board");
+  else if (!ok) { wifi = mqtt = ["warn", t("net_old")]; hint = t("net_need_update"); }
+  else if (paired) { wifi = mqtt = ["", t("net_paired")]; hint = t("net_paired_hint"); }
+  else {
+    wifi = lamp.wifi ? ["ok", lamp.ip ? t("net_on_ip", {ip: lamp.ip}) : t("net_on")] : ["bad", t("net_off")];
+    mqtt = lamp.mqtt ? ["ok", t("net_on")] : ["bad", t("net_off")];
+    hint = lamp.mqtt ? t("net_all_ok") : lamp.wifi ? t("net_mqtt_hint") : t("net_wifi_hint");
+  }
+  setState("net-wifi-state", wifi);
+  setState("net-mqtt-state", mqtt);
+  const sum = !isLamp ? ["", "—"] : !ok ? ["warn", t("net_old")] : paired ? ["", t("net_paired")]
+    : lamp.mqtt ? ["ok", t("cfg_net_ok")] : lamp.wifi ? ["bad", t("cfg_mqtt_off")] : ["bad", t("cfg_wifi_off")];
+  accSum("net", sum);
+  if (isLamp) accDefault("net", !ok || (!paired && !lamp.mqtt));
+  $("net-status-hint").textContent = hint;
+  // the form stays folded once the board is connected; it opens by itself when something is missing
+  if (net.open === null && isLamp && ok && !paired) net.open = !lamp.wifi || !lamp.mqtt;
+  const open = !!net.open || net.saving;
+  $("net-form").hidden = !open || !ok || paired;
+  $("net-edit-row").hidden = open || !ok || paired;
+  $("net-edit").textContent = t("net_edit");
+  const can = ok && !lampBusy && !installing && !net.saving;
+  document.querySelectorAll("#net-form input").forEach((i) => (i.disabled = !can));
+  $("net-save").disabled = !can;
+  $("net-save").textContent = net.saving ? t("net_saving") : t("net_save");
+  $("net-progress").hidden = !net.saving;
+  $("net-progress").textContent = t("net_progress", {d: Math.min(net.done + 1, net.total || 1), n: net.total || "…"});
+}
+async function netSave() {
+  if (!lamp || lamp.kind !== "lamp" || net.saving) return;
+  const saved = netSaved();
+  const val = (id) => $(id).value.trim();
+  const now = {ssid: val("net-ssid"), host: val("net-host"), port: val("net-port"), user: val("net-user")};
+  // Send what changed since the last time, everything when the board is not connected yet
+  const all = !lamp.wifi || !lamp.mqtt;
+  const changed = (k) => now[k] && (all || now[k] !== (saved[k] || ""));
+  const port = now.port ? Math.round(+now.port) : 0;
+  if (now.port && !(port >= 1 && port <= 65535)) { toast(t("net_bad_port")); return; }
+  const args = {
+    port: lamp.port,
+    wifiSsid: changed("ssid") ? now.ssid : null,
+    wifiPass: $("net-wpass").value || null,
+    mqttHost: changed("host") ? now.host : null,
+    mqttPort: port && port !== (+saved.port || 1883) ? port : null,
+    mqttUser: changed("user") ? now.user : null,
+    mqttPass: $("net-mpass").value || null,
+  };
+  if (Object.entries(args).every(([k, v]) => k === "port" || v === null)) { toast(t("net_nothing")); return; }
+  net.saving = true; net.done = 0; net.total = 0;
+  renderLamp();
+  const tick = setInterval(async () => {
+    try { const p = await TAURI("lamp_network_progress"); net.done = p.done; net.total = p.total; renderLamp(); } catch (e) {}
+  }, 400);
+  try {
+    const r = await TAURI("lamp_network", args);
+    try { localStorage.setItem(NET_KEY, JSON.stringify({...saved, ...Object.fromEntries(Object.entries(now).filter(([, v]) => v))})); } catch (e) {}
+    $("net-wpass").value = ""; $("net-mpass").value = "";
+    Object.assign(lamp, {port: r.port, wifi: r.wifi, mqtt: r.mqtt, ip: r.ip});
+    toast(r.mqtt ? t("net_done_ok") : r.wifi ? t("net_done_wifi") : t("net_done_nowifi"));
+    if (r.mqtt) net.open = false;
+  } catch (e) { toast(String(e)); }
+  clearInterval(tick);
+  net.saving = false;
+  renderLamp();
+  lampScan();
 }
 
 /* ---------------------------------------------------------------- settings */
@@ -289,6 +440,7 @@ function renderControls() {
   document.querySelector('[data-i="ip"]').textContent = t(d.id === "serial" ? "port" : "ip");
   $("leds-hint").textContent = t("max_leds", {n: d.max_leds});
   renderLamp();
+  renderSummary();
   $("calib-hint").textContent = t("calib_hint");
   renderPreviews();
 }
@@ -302,9 +454,12 @@ function renderLayout(total) {
     else inp.removeAttribute("max");
     if (document.activeElement !== inp) { inp.value = manual ? S.layout[i] : c[i]; inp.classList.remove("bad"); }
   });
-  $("lay-hint").textContent = t(manual ? "lay_manual_hint" : "lay_auto_hint");
+  accSum("layout", null, t("cfg_leds", {n: total}) + " · " + t(manual ? "lay_manual" : "lay_auto"));
+  accDefault("layout", false);
+  accDefault("test", false);
+  // one short line under the sides: the count, and in manual mode how to count them
   $("lay-count").textContent = !manual ? t("lay_auto_count", {n: total})
-    : sum < total ? t("lay_left", {n: sum, total, rest: total - sum}) : t("lay_full", {n: sum, total});
+    : (sum < total ? t("lay_left", {n: sum, total, rest: total - sum}) : t("lay_full", {n: sum, total})) + " " + t("lay_manual_hint");
   const corner = (S.corner || 0) % 4;
   document.querySelectorAll("#corners button").forEach((b) => b.classList.toggle("on", +b.dataset.c === corner));
   document.querySelectorAll("#dir button").forEach((b) => {
@@ -332,7 +487,7 @@ function renderPreviews() {
     stripOrder(c).forEach((bi, k) => (colors[bi] = raw[k]));
   }
   // only the preview on screen is painted, and only when something changed (still screen)
-  const id = showPage.cur === "strip" ? "pv-strip" : showPage.cur === "sync" ? "pv-main" : null;
+  const id = showPage.cur === "config" ? "pv-strip" : showPage.cur === "sync" ? "pv-main" : null;
   const key = id + "|" + c.join(",") + "|" + [S.corner, S.reverse, S.rotate].join(",") + "|" + raw.join("");
   if (key !== painted) {
     painted = key;
@@ -423,8 +578,11 @@ function renderStatic() {
 function showPage(id, keep) {
   showPage.cur = id;
   document.querySelectorAll(".page").forEach((p) => (p.hidden = p.id !== "page-" + id));
-  document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", b.dataset.page === id));
+  const navId = id === "config" ? "strip" : id; // Configuration belongs to the Light strip page
+  document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", b.dataset.page === navId));
+  if (id === "config") document.querySelector("main").scrollTop = 0;
   if (!keep) { try { localStorage.setItem("lumiflow.page", id); } catch (e) {} }
+  if (id === "strip" || id === "config") lampScan();
 }
 function applyPreset(p) {
   Object.assign(S, presets[p] || {});
@@ -450,6 +608,14 @@ function bind() {
   $("bridge").oninput = (e) => set("bridge", e.target.value.trim());
   $("lamp-install").onclick = lampInstall;
   $("lamp-psu").onchange = (e) => lampPower(+e.target.value);
+  $("net-save").onclick = netSave;
+  $("net-edit").onclick = () => { net.open = true; renderLamp(); $("net-ssid").focus(); };
+  document.querySelectorAll(".acc").forEach((a) => {
+    a.querySelector(".acc-head").onclick = () => accSet(a.dataset.acc, !a.classList.contains("open"), true);
+  });
+  $("open-config").onclick = () => showPage("config");
+  $("config-back").onclick = () => showPage("strip");
+  document.querySelectorAll("#net-form input").forEach((i) => (i.onkeydown = (e) => { if (e.key === "Enter") netSave(); }));
   document.querySelectorAll("#lang button").forEach((b) => (b.onclick = () => { L = b.dataset.v; set("lang", L); renderStatic(); }));
   // Numbers are typed, and applied when the field is left or Enter is pressed (not at each key).
   const onCommit = (inp, fn) => {
@@ -512,7 +678,7 @@ async function poll() {
       loaded = true;
       let page = "sync";
       try { page = localStorage.getItem("lumiflow.page") || "sync"; } catch (e) {}
-      showPage.cur = ["sync", "strip", "settings"].includes(page) ? page : "sync";
+      showPage.cur = ["sync", "strip", "config", "settings"].includes(page) ? page : "sync";
       renderStatic();
       if (data.state.v === "error" && data.state.code === "no_ip") showPage("strip");
     }

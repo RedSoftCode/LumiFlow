@@ -111,7 +111,7 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 .field:last-child{border-bottom:0}
 .field.col{flex-direction:column;align-items:stretch;gap:0}
 .field>span{color:var(--fg)}
-input[type=text]{width:220px;padding:10px 14px;border-radius:12px;background:rgba(255,255,255,.07);border:1px solid var(--line);
+input[type=text],input[type=password]{width:220px;padding:10px 14px;border-radius:12px;background:rgba(255,255,255,.07);border:1px solid var(--line);
   outline:none;text-align:right;user-select:text;transition:border-color .2s,box-shadow .2s}
 select{padding:10px 36px 10px 14px;border-radius:12px;background-color:#1d1e29;color:var(--fg);border:1px solid var(--line);
   outline:none;font:inherit;-webkit-appearance:none;appearance:none;cursor:pointer;
@@ -132,7 +132,16 @@ input.num.bad{border-color:var(--warn)}
 .corners button.on{background:linear-gradient(135deg,var(--acc2),var(--acc));border-color:#fff;box-shadow:0 0 14px rgba(141,123,255,.6)}
 .c-tl{left:3px;top:3px}.c-tr{right:3px;top:3px}.c-bl{left:3px;bottom:3px}.c-br{right:3px;bottom:3px}
 #lamp-actions{margin:0 0 14px}
-input[type=text]:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(141,123,255,.25)}
+/* Configuration page: states and values on the right of a row */
+.state{font-size:13px;font-weight:600;padding:4px 11px;border-radius:99px;background:rgba(255,255,255,.07);color:var(--faint);white-space:nowrap}
+.state.ok{background:rgba(91,227,138,.14);color:#5be38a}
+.state.warn{background:rgba(255,179,94,.14);color:#ffb35e}
+.state.bad{background:rgba(255,92,120,.14);color:#ff7a8f}
+.val{font-variant-numeric:tabular-nums;font-weight:600}
+#net-form .btnrow.left{margin:4px 0 14px}
+#net-progress{border:0;padding-top:0}
+#lamp-status{border-bottom:0}
+input[type=text]:focus,input[type=password]:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(141,123,255,.25)}
 .hint{color:var(--faint);font-size:12.5px;padding:0 0 14px;margin-top:-6px;line-height:1.4;border-bottom:1px solid var(--line)}
 .hint:last-child{border-bottom:0}
 .field:has(+ .hint){border-bottom:0;padding-bottom:12px}
@@ -184,3 +193,55 @@ input[type=text]:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(141,123
 .remember input{width:18px;height:18px;accent-color:var(--acc)}
 .link{display:block;margin:10px auto 0;color:var(--faint);padding:6px 10px}
 .link:hover{color:var(--fg)}
+
+/* ---- Configuration, opened from the Light strip page ---- */
+.cfg-link{display:flex;align-items:center;gap:14px;width:100%;margin-top:12px;padding:16px 20px;text-align:left;cursor:pointer;
+  color:inherit;font:inherit;transition:transform .15s,border-color .2s}
+.cfg-link:hover{transform:translateY(-1px);border-color:rgba(255,255,255,.22)}
+.cfg-ic{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;
+  background:linear-gradient(135deg,var(--acc2),var(--acc))}
+.cfg-ic svg,.cfg-go svg,.back svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.cfg-txt{flex:1;display:flex;flex-direction:column;gap:3px;min-width:0}
+.cfg-txt small{color:var(--faint);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cfg-go{display:flex;align-items:center;gap:4px;color:var(--faint);font-size:13px}
+.cfg-go svg{stroke:var(--faint);width:16px;height:16px}
+.titlerow{display:flex;align-items:center;gap:10px}
+.back{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;background:rgba(255,255,255,.07);
+  border:1px solid var(--line);cursor:pointer;transition:background .2s}
+.back:hover{background:rgba(255,255,255,.13)}
+#page-config .sec{margin-top:20px}
+#page-config .field{padding:11px 0}
+#page-config .hint{padding-bottom:10px}
+.sides{display:grid;grid-template-columns:1fr 1fr;gap:8px 28px;padding:10px 0 12px}
+.sides label{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.sides input.num{width:84px;padding:8px 12px}
+.corner-row{align-items:center}
+.corner-text{display:flex;flex-direction:column;gap:4px;max-width:60%}
+.corner-text .hint{margin:0;padding:0;border:0}
+#page-config .corners{width:150px;height:96px;margin:0;flex:none}
+#page-config .mini-screen{inset:13px}
+#page-config .corners button{width:24px;height:24px}
+.stage.compact{padding:10px 16px 14px}
+.stage.compact .preview{max-width:340px}
+.stage.compact .hint.center{padding-top:8px}
+#lamp .btnrow.left{margin:0 0 12px}
+#net-edit-row{margin:2px 0 14px}
+@media (max-width:640px){.sides{grid-template-columns:1fr}.corner-text{max-width:none}}
+/* Sections that open and close (Configuration page) */
+.acc{margin-top:12px;padding:0 22px}
+.acc-head{display:flex;align-items:center;gap:12px;width:100%;padding:17px 0;background:none;border:0;color:inherit;font:inherit;cursor:pointer;text-align:left}
+.acc-title{flex:1;font-weight:600;font-size:15px}
+.acc-sum{font-size:12.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:55%}
+.acc-chev{flex:none;width:18px;height:18px;fill:none;stroke:var(--faint);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .25s}
+.acc.open .acc-chev{transform:rotate(180deg)}
+.acc-body{display:grid;grid-template-rows:0fr;transition:grid-template-rows .25s ease}
+.acc.open .acc-body{grid-template-rows:1fr}
+.acc-inner{overflow:hidden;min-height:0}
+.acc-inner.panel{padding:0;margin:0;border-top:1px solid transparent}
+.acc-inner.stage{padding:0;border-top:1px solid transparent}
+.acc.open .acc-inner{border-top-color:var(--line)}
+.acc.open .acc-inner.stage{padding:12px 0 16px}
+.acc.open .acc-inner.panel{padding-bottom:8px}
+.acc-inner .field:last-child,.acc-inner .hint:last-child{border-bottom:0}
+.acc{margin-top:10px}
+#net-sections .acc{margin-top:0}
