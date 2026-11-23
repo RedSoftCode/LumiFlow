@@ -121,7 +121,7 @@ struct RxPacket {
 };
 static QueueHandle_t rxQueue;
 
-static String topic(const String &rest) { return "focushome/bridge/" + bridgeId + "/" + rest; }
+static String topic(const String &rest) { return "lumiflow/bridge/" + bridgeId + "/" + rest; }
 static String macStr(const uint8_t *m) {
   char b[18];
   snprintf(b, sizeof b, "%02x:%02x:%02x:%02x:%02x:%02x", m[0], m[1], m[2], m[3], m[4], m[5]);

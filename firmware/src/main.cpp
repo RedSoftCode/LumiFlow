@@ -70,7 +70,7 @@ static bool ledsDirty = false;
 static uint32_t ledsDirtySince = 0;
 static bool statusLed = false;
 
-// État Home Assistant / Focus Home (utilisé quand l'Ambilight USB est inactif)
+// État Home Assistant (utilisé quand l'Ambilight USB est inactif)
 static bool haState = false;
 static uint8_t haBrightness = 180;
 static uint8_t haR = 255, haG = 180, haB = 80;
@@ -102,7 +102,7 @@ static String deviceId() {
   mac.toLowerCase();
   return "lumiflow_" + mac;
 }
-static String baseTopic() { return "focushome/" + deviceId(); }
+static String baseTopic() { return "lumiflow/" + deviceId(); }
 static String discoveryTopic() { return "homeassistant/light/" + deviceId() + "/config"; }
 
 static bool isUsbActive() {
@@ -736,7 +736,7 @@ void loop() {
   static bool wasUsbActive = false;
   bool usbNow = isUsbActive();
   if (wasUsbActive && !usbNow && haState) {
-    applyHaLight(); // Restaure l'état Focus Home quand l'Ambilight s'arrête
+    applyHaLight(); // Restaure l'état Home Assistant quand l'Ambilight s'arrête
   }
   wasUsbActive = usbNow;
 

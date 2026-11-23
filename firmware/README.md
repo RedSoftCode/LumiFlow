@@ -18,7 +18,8 @@ The only link between the two is the wire protocol, described in [`protocol.md`]
    MQTT server (focus-server's address), user `lumiflow` and its password, and save. From then on
    the page asks for that password; without one set, it stays closed after the first 10 minutes.
 2. Flash `lumiflow-lamp-c3mini.bin` (or the S2 Mini file) on each lamp.
-3. Start pairing on the bridge (Focus Home, or MQTT `focushome/bridge/<id>/cmd` `{"pair":120}`),
+3. Start pairing on the bridge (MQTT `lumiflow/bridge/<id>/cmd` `{"pair":120}`, from Home Assistant
+   or any MQTT client),
    then hold the lamp's BOOT button 3 s: it breathes blue while it looks for the bridge and
    flashes green when it is paired. Each lamp then appears in Home Assistant as its own light.
 4. In Lumiflow, enter the bridge's address in *Light strip > Lumiflow bridge*: the lamps of the

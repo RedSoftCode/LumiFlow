@@ -13,6 +13,7 @@ The firmware has its own version, independent from the desktop app's. Tags: `fir
   protected by a password (open only for 10 minutes after power-up until one is set).
 - New board: ESP32-C3 SuperMini (`lamp_c3`).
 - Commands PAIR (6) and UNPAIR (7), setting `segments` (6). Bridge protocol in `protocol.md`.
+- MQTT topics now start with `lumiflow/` (`lumiflow/<device>/…`, `lumiflow/bridge/<id>/…`).
 
 ## 0.3.1
 

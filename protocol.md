@@ -161,9 +161,9 @@ the bridge marks it offline after 35 s of silence. STREAM is broadcast once per 
 packets if it does not fit in one); a lamp only reads its own entry. A lamp interpolates its
 `n` colors over all its LEDs.
 
-## MQTT (bridge ↔ Home Assistant / Focus Home)
+## MQTT (bridge ↔ Home Assistant)
 
-Prefix `focushome/bridge/<bridge id>/` (the id is the last 3 bytes of the MAC, in hex).
+Prefix `lumiflow/bridge/<bridge id>/` (the id is the last 3 bytes of the MAC, in hex).
 
 | Topic | Direction | Content |
 | --- | --- | --- |
