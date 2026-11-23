@@ -111,7 +111,7 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 .field:last-child{border-bottom:0}
 .field.col{flex-direction:column;align-items:stretch;gap:0}
 .field>span{color:var(--fg)}
-input[type=text]{width:220px;padding:10px 14px;border-radius:12px;background:rgba(255,255,255,.07);border:1px solid var(--line);
+input[type=text],input[type=password]{width:220px;padding:10px 14px;border-radius:12px;background:rgba(255,255,255,.07);border:1px solid var(--line);
   outline:none;text-align:right;user-select:text;transition:border-color .2s,box-shadow .2s}
 select{padding:10px 36px 10px 14px;border-radius:12px;background-color:#1d1e29;color:var(--fg);border:1px solid var(--line);
   outline:none;font:inherit;-webkit-appearance:none;appearance:none;cursor:pointer;
@@ -132,7 +132,16 @@ input.num.bad{border-color:var(--warn)}
 .corners button.on{background:linear-gradient(135deg,var(--acc2),var(--acc));border-color:#fff;box-shadow:0 0 14px rgba(141,123,255,.6)}
 .c-tl{left:3px;top:3px}.c-tr{right:3px;top:3px}.c-bl{left:3px;bottom:3px}.c-br{right:3px;bottom:3px}
 #lamp-actions{margin:0 0 14px}
-input[type=text]:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(141,123,255,.25)}
+/* Configuration page: states and values on the right of a row */
+.state{font-size:13px;font-weight:600;padding:4px 11px;border-radius:99px;background:rgba(255,255,255,.07);color:var(--faint);white-space:nowrap}
+.state.ok{background:rgba(91,227,138,.14);color:#5be38a}
+.state.warn{background:rgba(255,179,94,.14);color:#ffb35e}
+.state.bad{background:rgba(255,92,120,.14);color:#ff7a8f}
+.val{font-variant-numeric:tabular-nums;font-weight:600}
+#net-form .btnrow.left{margin:4px 0 14px}
+#net-progress{border:0;padding-top:0}
+#lamp-status{border-bottom:0}
+input[type=text]:focus,input[type=password]:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(141,123,255,.25)}
 .hint{color:var(--faint);font-size:12.5px;padding:0 0 14px;margin-top:-6px;line-height:1.4;border-bottom:1px solid var(--line)}
 .hint:last-child{border-bottom:0}
 .field:has(+ .hint){border-bottom:0;padding-bottom:12px}

@@ -21,6 +21,9 @@ Flash HyperSerialESP32 on the board (e.g. a LOLIN S2 Mini) with your LED count, 
 on Arch-based systems, `dialout` on Debian/Ubuntu/Fedora (`sudo usermod -aG uucp $USER`, then log
 out and back in). Power the LEDs from their own 5 V supply and only share the ground with the board.
 
+With the Lumiflow firmware on the board, the **Configuration** page shows the board's state and
+sets its power supply, LED layout, Wi-Fi and MQTT (Home Assistant) over USB.
+
 ## How it stays light
 - The compositor is asked for no more frames than are used (30/s for network lights, 60/s for
   USB) instead of the screen's 144-240 Hz.

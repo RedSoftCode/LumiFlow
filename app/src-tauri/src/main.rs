@@ -246,7 +246,9 @@ fn board_json(port: &PortInfo, board: &lamp::Board) -> Value {
     match board {
         lamp::Board::Lamp(i) => json!({
             "port": port.path, "kind": "lamp", "fw": i.fw, "board": i.board, "leds": i.leds,
-            "max_ma": i.max_ma, "order": i.order,
+            "max_ma": i.max_ma, "order": i.order, "idle_ms": i.idle_ms,
+            "wifi": i.wifi, "mqtt": i.mqtt, "ip": i.ip, "paired": i.paired,
+            "network": !lamp::newer("0.3.1", &i.fw),
             "update": !LAMP_IMAGE.is_empty() && i.board == "s2mini" && lamp::newer(LAMP_FW_VERSION, &i.fw),
         }),
         lamp::Board::Loader => json!({"port": port.path, "kind": "new"}),
@@ -282,6 +284,99 @@ fn lamp_set(state: State<'_, AppState>, port: String, key: String, value: u32) -
     let mut tty = Tty::open(&port).map_err(|e| e.to_string())?;
     let info = lamp::set(&mut tty, key, value)?;
     Ok(json!({"max_ma": info.max_ma, "order": info.order, "pin": info.pin, "idle_ms": info.idle_ms}))
+}
+
+/// Step of the running network setup: (done, total).
+static NET_DONE: AtomicU32 = AtomicU32::new(0);
+static NET_TOTAL: AtomicU32 = AtomicU32::new(0);
+
+#[tauri::command]
+fn lamp_network_progress() -> Value {
+    json!({"done": NET_DONE.load(Ordering::Relaxed), "total": NET_TOTAL.load(Ordering::Relaxed)})
+}
+
+/// Saves the Wi-Fi and broker settings in the board. Empty values are left as they are on the
+/// board. Each saved value restarts the board, so it is found again before the next one.
+#[tauri::command(async)]
+#[allow(clippy::too_many_arguments)]
+fn lamp_network(
+    state: State<'_, AppState>,
+    port: String,
+    wifi_ssid: Option<String>,
+    wifi_pass: Option<String>,
+    mqtt_host: Option<String>,
+    mqtt_port: Option<u32>,
+    mqtt_user: Option<String>,
+    mqtt_pass: Option<String>,
+) -> Result<Value, String> {
+    use std::thread::sleep;
+    use std::time::Duration;
+
+    if serial_busy(&state) {
+        return Err("Stop the sync first.".into());
+    }
+    let keep = |v: Option<String>| v.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+    // passwords are kept as typed (spaces can be part of them)
+    let keep_raw = |v: Option<String>| v.filter(|s| !s.is_empty());
+    let texts: Vec<(u8, String)> = [
+        (lamp::KEY_WIFI_SSID, keep(wifi_ssid)),
+        (lamp::KEY_WIFI_PASS, keep_raw(wifi_pass)),
+        (lamp::KEY_MQTT_HOST, keep(mqtt_host)),
+        (lamp::KEY_MQTT_USER, keep(mqtt_user)),
+        (lamp::KEY_MQTT_PASS, keep_raw(mqtt_pass)),
+    ]
+    .into_iter()
+    .filter_map(|(k, v)| v.map(|v| (k, v)))
+    .collect();
+    for (_, v) in &texts {
+        lamp::set_str_frame(0, v)?; // check every length before changing anything
+    }
+    let port_value = match mqtt_port {
+        Some(p) if (1..=65535).contains(&p) => Some(p as u16),
+        Some(_) => return Err("The MQTT port must be between 1 and 65535.".into()),
+        None => None,
+    };
+    let total = texts.len() as u32 + u32::from(port_value.is_some());
+    if total == 0 {
+        return Err("Nothing to save.".into());
+    }
+    NET_DONE.store(0, Ordering::Relaxed);
+    NET_TOTAL.store(total, Ordering::Relaxed);
+
+    // Only ever write to a board that was recognised, and that knows these settings
+    let mut path = match lamp::scan().into_iter().find(|(p, _)| p.path == port) {
+        Some((_, lamp::Board::Lamp(i))) if lamp::newer("0.3.1", &i.fw) => {
+            return Err("Update the board first: its firmware does not know the Wi-Fi settings yet.".into())
+        }
+        Some((p, lamp::Board::Lamp(_))) => p.path,
+        _ => return Err("The board is no longer plugged in.".into()),
+    };
+    // the board restarts after each saved value: wait for it before the next one
+    let reopen = || -> Result<String, String> {
+        sleep(Duration::from_millis(1200));
+        lamp::wait_for(false, Duration::from_secs(12))
+            .map(|(p, _)| p.path)
+            .ok_or_else(|| "The board did not come back after restarting. Unplug it and plug it in again.".to_string())
+    };
+    for (key, value) in &texts {
+        let mut tty = Tty::open(&path).map_err(|e| e.to_string())?;
+        lamp::set_str(&mut tty, *key, value)?;
+        drop(tty);
+        NET_DONE.fetch_add(1, Ordering::Relaxed);
+        path = reopen()?;
+    }
+    if let Some(p) = port_value {
+        let mut tty = Tty::open(&path).map_err(|e| e.to_string())?;
+        lamp::set(&mut tty, lamp::KEY_MQTT_PORT, p)?;
+        drop(tty);
+        NET_DONE.fetch_add(1, Ordering::Relaxed);
+        path = reopen()?;
+    }
+    // give it a few seconds to join the network, then report what it says
+    sleep(Duration::from_secs(4));
+    let mut tty = Tty::open(&path).map_err(|e| e.to_string())?;
+    let i = lamp::hello(&mut tty)?;
+    Ok(json!({"port": path, "wifi": i.wifi, "mqtt": i.mqtt, "ip": i.ip}))
 }
 
 #[tauri::command]
@@ -347,7 +442,9 @@ fn main() {
             lamp_scan,
             lamp_set,
             lamp_progress,
-            lamp_install
+            lamp_install,
+            lamp_network,
+            lamp_network_progress
         ])
         .setup(|app| {
             let dir = app.path().app_config_dir()?;

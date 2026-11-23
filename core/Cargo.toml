@@ -1,6 +1,6 @@
 [package]
 name = "lumiflow-core"
-version = "0.5.2"
+version = "0.6.0"
 edition = "2021"
 description = "Lumiflow engine: screen zones, color smoothing and network light drivers (no dependencies)"
 license = "MIT"

@@ -10,11 +10,22 @@ pub const CMD_SET: u8 = 2;
 pub const CMD_RESET: u8 = 3;
 /// Restart into the chip's built-in loader, to install a new firmware (firmware 0.2.0+).
 pub const CMD_BOOTLOADER: u8 = 4;
+/// Saves one text setting, then restarts the board (firmware 0.3.0+).
+pub const CMD_SET_STR: u8 = 5;
 
 pub const KEY_PIN: u8 = 1;
 pub const KEY_ORDER: u8 = 2;
 pub const KEY_MAX_MA: u8 = 3;
 pub const KEY_IDLE_MS: u8 = 4;
+pub const KEY_MQTT_PORT: u8 = 5;
+// Text settings (CMD_SET_STR), firmware 0.3.0+
+pub const KEY_WIFI_SSID: u8 = 10;
+pub const KEY_WIFI_PASS: u8 = 11;
+pub const KEY_MQTT_HOST: u8 = 12;
+pub const KEY_MQTT_USER: u8 = 13;
+pub const KEY_MQTT_PASS: u8 = 14;
+/// Longest text value a board accepts, in UTF-8 bytes.
+pub const MAX_STR_LEN: usize = 127;
 
 /// Espressif's USB vendor id, and the product id of the ESP32-S2's built-in loader.
 pub const USB_ESPRESSIF: u16 = 0x303a;
@@ -32,6 +43,14 @@ pub struct LampInfo {
     pub order: String,
     pub max_ma: u32,
     pub idle_ms: u32,
+    /// Connected to the Wi-Fi network (firmware 0.3.0+; false on older ones).
+    pub wifi: bool,
+    /// Connected to the MQTT broker (Home Assistant / Focus Home).
+    pub mqtt: bool,
+    /// Its address on the Wi-Fi network, empty when not connected.
+    pub ip: String,
+    /// Paired with a Lumiflow bridge: it then leaves Wi-Fi and listens to the bridge by radio.
+    pub paired: bool,
 }
 
 /// `'L' 'F' 'c' cmd len payload sum`
@@ -82,6 +101,7 @@ pub fn parse_info(answer: &str) -> Result<LampInfo, String> {
     }
     let num = |k: &str| get(k).and_then(|v| v.parse().ok()).unwrap_or(0);
     let text = |k: &str| get(k).unwrap_or("").to_string();
+    let flag = |k: &str| get(k) == Some("true");
     let info = LampInfo {
         role: text("role"),
         fw: text("fw"),
@@ -92,6 +112,10 @@ pub fn parse_info(answer: &str) -> Result<LampInfo, String> {
         order: text("order"),
         max_ma: num("max_ma"),
         idle_ms: num("idle_ms"),
+        wifi: flag("wifi"),
+        mqtt: flag("mqtt"),
+        ip: text("ip"),
+        paired: flag("paired"),
     };
     if info.fw.is_empty() {
         return Err("the board did not say which firmware it runs".into());
@@ -143,6 +167,25 @@ pub fn hello(port: &mut dyn Port) -> Result<LampInfo, String> {
 /// Changes one setting; the lamp saves it and answers with its new state.
 pub fn set(port: &mut dyn Port, key: u8, value: u16) -> Result<LampInfo, String> {
     let frame = control_frame(CMD_SET, &[key, value as u8, (value >> 8) as u8]);
+    parse_info(&ask(port, &frame, Duration::from_secs(2))?)
+}
+
+/// The control frame that saves one text setting (Wi-Fi network, broker...).
+pub fn set_str_frame(key: u8, value: &str) -> Result<Vec<u8>, String> {
+    let bytes = value.as_bytes();
+    if bytes.is_empty() || bytes.len() > MAX_STR_LEN {
+        return Err(format!("the value must be 1 to {MAX_STR_LEN} bytes long"));
+    }
+    let mut payload = Vec::with_capacity(bytes.len() + 1);
+    payload.push(key);
+    payload.extend_from_slice(bytes);
+    Ok(control_frame(CMD_SET_STR, &payload))
+}
+
+/// Saves one text setting. The board answers with its state, then restarts: its USB port
+/// disappears for a moment (use [`wait_for`] before talking to it again).
+pub fn set_str(port: &mut dyn Port, key: u8, value: &str) -> Result<LampInfo, String> {
+    let frame = set_str_frame(key, value)?;
     parse_info(&ask(port, &frame, Duration::from_secs(2))?)
 }
 
@@ -228,6 +271,7 @@ pub(crate) mod tests {
     #[derive(Default)]
     pub struct FakeLamp {
         pub max_ma: u16,
+        pub strings: Vec<(u8, String)>,
         pub noise: Vec<u8>,
         out: VecDeque<u8>,
         inbox: Vec<u8>,
@@ -258,6 +302,12 @@ pub(crate) mod tests {
                         self.info()
                     }
                     (CMD_SET, _) => "LF {\"error\":\"unknown setting\"}\n".to_string(),
+                    (CMD_SET_STR, n) if n >= 1 && (KEY_WIFI_SSID..=KEY_MQTT_PASS).contains(&frame[5]) => {
+                        let text = String::from_utf8(frame[6..5 + len].to_vec()).unwrap();
+                        self.strings.push((frame[5], text));
+                        self.info()
+                    }
+                    (CMD_SET_STR, _) => "LF {\"error\":\"unknown string setting\"}\n".to_string(),
                     _ => "LF {\"error\":\"unknown command\"}\n".to_string(),
                 };
                 self.out.extend(self.noise.iter().copied());
@@ -278,7 +328,8 @@ pub(crate) mod tests {
         fn info(&self) -> String {
             format!(
                 "LF {{\"role\":\"lamp\",\"fw\":\"0.2.0\",\"proto\":1,\"board\":\"s2mini\",\"leds\":184,\
-                 \"pin\":16,\"order\":\"GRB\",\"max_ma\":{},\"idle_ms\":5000,\"dropped\":0}}\n",
+                 \"pin\":16,\"order\":\"GRB\",\"max_ma\":{},\"idle_ms\":5000,\"dropped\":0,\
+                 \"wifi\":true,\"mqtt\":false,\"ip\":\"192.168.1.42\",\"paired\":false}}\n",
                 self.max_ma
             )
         }
@@ -329,6 +380,37 @@ pub(crate) mod tests {
         assert_eq!(info.max_ma, 8000);
         assert_eq!(lamp.max_ma, 8000);
         assert_eq!(set(&mut lamp, KEY_PIN, 99).unwrap_err(), "unknown setting");
+    }
+
+    #[test]
+    fn text_settings_reach_the_board() {
+        let mut lamp = FakeLamp::default();
+        let info = set_str(&mut lamp, KEY_WIFI_SSID, "Maison Wi-Fi é").unwrap();
+        assert!(info.wifi && !info.mqtt && !info.paired);
+        assert_eq!(info.ip, "192.168.1.42");
+        set_str(&mut lamp, KEY_MQTT_USER, "FocusHomeAdmin").unwrap();
+        assert_eq!(
+            lamp.strings,
+            vec![
+                (KEY_WIFI_SSID, "Maison Wi-Fi é".to_string()),
+                (KEY_MQTT_USER, "FocusHomeAdmin".to_string())
+            ]
+        );
+        // same bytes as the firmware expects: key first, then the UTF-8 text
+        assert_eq!(
+            set_str_frame(KEY_MQTT_HOST, "h").unwrap(),
+            control_frame(CMD_SET_STR, &[KEY_MQTT_HOST, b'h'])
+        );
+        assert!(set_str_frame(KEY_WIFI_PASS, "").is_err());
+        assert!(set_str_frame(KEY_WIFI_PASS, &"x".repeat(MAX_STR_LEN)).is_ok());
+        assert!(set_str_frame(KEY_WIFI_PASS, &"x".repeat(MAX_STR_LEN + 1)).is_err());
+        assert_eq!(set_str(&mut lamp, 99, "x").unwrap_err(), "unknown string setting");
+    }
+
+    #[test]
+    fn older_boards_report_no_network() {
+        let info = parse_info(r#"{"fw":"0.2.1","leds":60}"#).unwrap();
+        assert!(!info.wifi && !info.mqtt && !info.paired && info.ip.is_empty());
     }
 
     #[test]
