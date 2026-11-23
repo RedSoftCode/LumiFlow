@@ -90,6 +90,33 @@
         </div>
       </header>
 
+      <div id="net-sections" hidden>
+        <h2 class="sec" data-i="sec_net"></h2>
+        <div class="glass panel">
+          <div class="field"><span data-i="net_wifi"></span><span class="state" id="net-wifi-state"></span></div>
+          <div class="field"><span data-i="net_mqtt"></span><span class="state" id="net-mqtt-state"></span></div>
+          <p class="hint" id="net-status-hint"></p>
+          <div class="btnrow left" id="net-edit-row"><button class="btn" id="net-edit"></button></div>
+          <div id="net-form" hidden>
+            <label class="field"><span data-i="net_ssid"></span>
+              <input type="text" id="net-ssid" autocomplete="off" spellcheck="false"></label>
+            <label class="field"><span data-i="net_wpass"></span>
+              <input type="password" id="net-wpass" autocomplete="new-password"></label>
+            <label class="field"><span data-i="net_host"></span>
+              <input type="text" id="net-host" inputmode="decimal" placeholder="192.168.1.175" autocomplete="off" spellcheck="false"></label>
+            <label class="field"><span data-i="net_port"></span>
+              <input type="number" class="num" id="net-port" min="1" max="65535" step="1" inputmode="numeric" placeholder="1883"></label>
+            <label class="field"><span data-i="net_user"></span>
+              <input type="text" id="net-user" autocomplete="off" spellcheck="false"></label>
+            <label class="field"><span data-i="net_mpass"></span>
+              <input type="password" id="net-mpass" autocomplete="new-password"></label>
+            <p class="hint" data-i="net_hint"></p>
+            <div class="btnrow left"><button class="btn on" id="net-save"></button></div>
+            <p class="hint" id="net-progress" hidden></p>
+          </div>
+        </div>
+      </div>
+
       <div id="board-sections" hidden>
         <h2 class="sec" data-i="sec_board"></h2>
         <div class="glass panel" id="lamp">
@@ -141,32 +168,6 @@
         <p class="hint center" id="calib-hint"></p>
       </div>
 
-      <div id="net-sections" hidden>
-        <h2 class="sec" data-i="sec_net"></h2>
-        <div class="glass panel">
-          <div class="field"><span data-i="net_wifi"></span><span class="state" id="net-wifi-state"></span></div>
-          <div class="field"><span data-i="net_mqtt"></span><span class="state" id="net-mqtt-state"></span></div>
-          <p class="hint" id="net-status-hint"></p>
-          <div class="btnrow left" id="net-edit-row"><button class="btn" id="net-edit"></button></div>
-          <div id="net-form" hidden>
-            <label class="field"><span data-i="net_ssid"></span>
-              <input type="text" id="net-ssid" autocomplete="off" spellcheck="false"></label>
-            <label class="field"><span data-i="net_wpass"></span>
-              <input type="password" id="net-wpass" autocomplete="new-password"></label>
-            <label class="field"><span data-i="net_host"></span>
-              <input type="text" id="net-host" inputmode="decimal" placeholder="192.168.1.175" autocomplete="off" spellcheck="false"></label>
-            <label class="field"><span data-i="net_port"></span>
-              <input type="number" class="num" id="net-port" min="1" max="65535" step="1" inputmode="numeric" placeholder="1883"></label>
-            <label class="field"><span data-i="net_user"></span>
-              <input type="text" id="net-user" autocomplete="off" spellcheck="false"></label>
-            <label class="field"><span data-i="net_mpass"></span>
-              <input type="password" id="net-mpass" autocomplete="new-password"></label>
-            <p class="hint" data-i="net_hint"></p>
-            <div class="btnrow left"><button class="btn on" id="net-save"></button></div>
-            <p class="hint" id="net-progress" hidden></p>
-          </div>
-        </div>
-      </div>
     </section>
 
     <!-- ============ SETTINGS ============ -->
