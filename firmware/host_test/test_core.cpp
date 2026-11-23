@@ -2,10 +2,12 @@
 //   g++ -std=c++17 -Wall -Wextra -Isrc host_test/test_core.cpp -o /tmp/lf_test && /tmp/lf_test
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <vector>
 
 #include "lf_power.h"
 #include "lf_protocol.h"
+#include "lf_radio.h"
 
 static int checks = 0;
 #define CHECK(cond) \
@@ -156,6 +158,14 @@ int main() {
     CHECK(feed(parser, bad) == 0);
     Bytes big = {'L', 'F', 'c', lf::CMD_SET, 200};
     CHECK(feed(parser, big) == 0);
+
+    Bytes mqttPassword = {lf::KEY_MQTT_PASS};
+    mqttPassword.insert(mqttPassword.end(), 127, uint8_t('p'));
+    lf::Event stringEvent = lf::Event::None;
+    CHECK(feed(parser, control(lf::CMD_SET_STR, mqttPassword), &stringEvent) == 1);
+    CHECK(stringEvent == lf::Event::Control && parser.cmd() == lf::CMD_SET_STR);
+    CHECK(parser.payloadLen() == lf::MAX_CONTROL && parser.payload()[0] == lf::KEY_MQTT_PASS);
+    CHECK(parser.payload()[127] == uint8_t('p'));
   }
 
   // 6. Power limit: nothing changes under the budget; over it, the estimate lands just under
@@ -190,6 +200,114 @@ int main() {
     lf::limitCurrent(any.data(), 50, 10); // budget below the idle current: all dark
     for (uint8_t b : any) CHECK(b == 0);
     lf::limitCurrent(any.data(), 0, 100); // nothing to do
+  }
+
+  // 7. Bridge: ring frames from Lumiflow.
+  {
+    namespace R = lf::radio;
+    uint16_t sides[4] = {2, 3, 2, 3};
+    Bytes rgb = picture(10);
+    uint8_t buf[14 + R::MAX_RING * 3];
+    size_t n = R::buildRing(buf, 7, sides, rgb.data());
+    CHECK(n == 14 + 30);
+    R::Ring ring;
+    CHECK(R::parseRing(buf, n, ring) && ring.type == R::R_RING && ring.seq == 7 && ring.count == 10);
+    CHECK(ring.sides[1] == 3 && ring.rgb[0] == rgb[0] && ring.rgb[29] == rgb[29]);
+    CHECK(!R::parseRing(buf, n - 1, ring)); // cut short
+    buf[3] = 9;
+    CHECK(!R::parseRing(buf, n, ring)); // unknown version
+    uint8_t stop[6] = {'L', 'F', 'B', 1, R::R_STOP, 0};
+    CHECK(R::parseRing(stop, 6, ring) && ring.type == R::R_STOP);
+    uint16_t big[4] = {100, 100, 100, 100}; // 400 > 256
+    Bytes rgb2 = picture(400);
+    Bytes b2(14 + 400 * 3);
+    n = R::buildRing(b2.data(), 0, big, rgb2.data());
+    CHECK(!R::parseRing(b2.data(), n, ring));
+  }
+
+  // 8. Ring -> segment averages, wrapping past the end.
+  {
+    namespace R = lf::radio;
+    uint8_t ring[4 * 3] = {0, 0, 0, 100, 0, 0, 200, 0, 0, 40, 80, 120};
+    R::Rgb a = R::ringAverage(ring, 4, 0.25f, 0.75f); // colors 1 and 2
+    CHECK(a.r == 150 && a.g == 0);
+    R::Rgb w = R::ringAverage(ring, 4, 0.75f, 0.25f); // colors 3 and 0
+    CHECK(w.r == 20 && w.g == 40 && w.b == 60);
+    R::Rgb one = R::ringAverage(ring, 4, 0.5f, 0.5f); // empty span: the whole ring
+    CHECK(one.r == 85);
+    R::Rgb tiny = R::ringAverage(ring, 4, 0.5f, 0.51f); // at least one color
+    CHECK(tiny.r == 200);
+    R::Rgb cur = {0, 0, 0};
+    R::shape({200, 100, 0}, cur, 0.5f, 0.0f);
+    CHECK(cur.r == 100 && cur.g == 50);
+    R::shape({0, 0, 0}, cur, 1.0f, 0.5f); // half way down
+    CHECK(cur.r == 50);
+  }
+
+  // 9. Segments -> LEDs.
+  {
+    namespace R = lf::radio;
+    uint8_t seg[2 * 3] = {0, 0, 0, 200, 100, 50};
+    uint8_t out[5 * 3];
+    R::interpolate(seg, 2, out, 5);
+    CHECK(out[0] == 0 && out[12] == 200 && out[13] == 100 && out[6] == 100 && out[7] == 50);
+    uint8_t one[3] = {9, 8, 7};
+    R::interpolate(one, 1, out, 5);
+    CHECK(out[12] == 9 && out[14] == 7);
+    uint8_t three[9] = {0, 0, 0, 90, 0, 0, 180, 0, 0};
+    uint8_t big[60 * 3];
+    R::interpolate(three, 3, big, 60);
+    CHECK(big[0] == 0 && big[59 * 3] == 180);
+    for (int i = 1; i < 60; i++) CHECK(big[i * 3] >= big[(i - 1) * 3]); // smooth ramp
+  }
+
+  // 10. ESP-NOW packets round-trip, and STREAM splits at 250 bytes.
+  {
+    namespace R = lf::radio;
+    uint8_t buf[R::MAX_PACKET];
+    R::Hello h = {60, 3, "0.4.0", "s2mini"}, h2;
+    size_t n = R::buildHello(buf, h);
+    CHECK(R::parseHello(buf, n, h2) && h2.leds == 60 && h2.segments == 3);
+    CHECK(strcmp(h2.fw, "0.4.0") == 0 && strcmp(h2.board, "s2mini") == 0);
+    R::Welcome w = {4, 6, 0xabcdef}, w2;
+    n = R::buildWelcome(buf, w);
+    CHECK(R::parseWelcome(buf, n, w2) && w2.lampId == 4 && w2.channel == 6 && w2.bridgeId == 0xabcdef);
+    R::State st = {1, {1, 2, 3}, 200, -61, 1}, st2;
+    n = R::buildState(buf, st);
+    CHECK(R::parseState(buf, n, st2) && st2.on == 1 && st2.color.b == 3 && st2.rssi == -61 && st2.streaming == 1);
+    R::Set se = {1, {255, 128, 0}, 90, 400}, se2;
+    n = R::buildSet(buf, se);
+    CHECK(R::parseSet(buf, n, se2) && se2.color.g == 128 && se2.transitionMs == 400);
+    CHECK(R::packetType(buf, n) == R::T_SET);
+    buf[0] = 'X';
+    CHECK(R::packetType(buf, n) == 0);
+
+    // 6 lamps with 15 segments: 2 + 45 = 47 bytes each, 5 fit in one packet (6 + 235 = 241)
+    R::Rgb cols[15];
+    for (int i = 0; i < 15; i++) cols[i] = {uint8_t(i), uint8_t(i * 2), uint8_t(i * 3)};
+    R::StreamWriter sw;
+    sw.begin(3);
+    int packets = 1, inFirst = 0;
+    std::vector<Bytes> sent;
+    for (uint8_t id = 1; id <= 6; id++) {
+      if (!sw.add(id, cols, 15)) {
+        sent.push_back(Bytes(sw.data(), sw.data() + sw.size()));
+        CHECK(sw.size() <= R::MAX_PACKET);
+        sw.begin(3);
+        packets++;
+        CHECK(sw.add(id, cols, 15));
+      }
+      if (packets == 1) inFirst++;
+    }
+    sent.push_back(Bytes(sw.data(), sw.data() + sw.size()));
+    CHECK(packets == 2 && inFirst == 5);
+    const uint8_t *c = nullptr;
+    uint8_t seq = 0;
+    CHECK(R::findInStream(sent[0].data(), sent[0].size(), 4, c, &seq) == 15 && seq == 3);
+    CHECK(c[3] == 1 && c[44] == 42);
+    CHECK(R::findInStream(sent[0].data(), sent[0].size(), 6, c) == 0);
+    CHECK(R::findInStream(sent[1].data(), sent[1].size(), 6, c) == 15);
+    CHECK(R::findInStream(sent[1].data(), sent[1].size() - 1, 6, c) == 0); // truncated
   }
 
   std::printf("ok, %d checks\n", checks);

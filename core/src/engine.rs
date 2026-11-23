@@ -227,6 +227,12 @@ fn run(
         )
     };
     set(shared, |s| s.leds = leds as u32);
+    // tell the light where each LED sits around the screen (used by the bridge)
+    let ids: Vec<usize> = (0..leds).collect();
+    driver.set_layout(
+        &arrange(&ids, layout, settings.corner, settings.reverse, settings.rotate as usize),
+        layout,
+    );
 
     let mut captured = false;
     if mode == Mode::Sync {

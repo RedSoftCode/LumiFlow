@@ -2,6 +2,25 @@
 
 The firmware has its own version, independent from the desktop app's. Tags: `firmware-vX.Y.Z`.
 
+## 0.4.0
+
+- New role: **radio lamp**. Paired with a Lumiflow bridge (hold the BOOT button 3 s, or command
+  PAIR), the lamp leaves Wi-Fi and listens to the bridge over ESP-NOW: screen sync frames, and
+  Home Assistant commands with smooth transitions. It goes back to its normal state 2 s after the
+  sync stops. USB still has priority when a PC is plugged in.
+- New firmware: **bridge** (WT32-ETH01, Olimex ESP32-POE). Ethernet in, ESP-NOW out; one Home
+  Assistant light per lamp (MQTT discovery), entertainment areas, setup page on its IP address
+  protected by a password (open only for 10 minutes after power-up until one is set).
+- New board: ESP32-C3 SuperMini (`lamp_c3`).
+- Commands PAIR (6) and UNPAIR (7), setting `segments` (6). Bridge protocol in `protocol.md`.
+- MQTT topics now start with `lumiflow/` (`lumiflow/<device>/…`, `lumiflow/bridge/<id>/…`).
+
+## 0.3.1
+
+- Require username and password for MQTT broker connections; keep them in the board's NVS and never publish them.
+- Give each board a MAC-based MQTT client ID and Home Assistant discovery identity; publish retained online/offline availability.
+- Extend the USB setup utility with hidden password prompts and reconnects after configuration restarts.
+
 ## 0.2.1
 
 - The board's own LED (GPIO 15 on the S2 Mini) blinks three times at power-up, then flashes

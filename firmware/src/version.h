@@ -2,5 +2,5 @@
 // See ../CHANGELOG.md and ../../protocol.md.
 #pragma once
 
-#define LF_FW_VERSION "0.3.0"
+#define LF_FW_VERSION "0.4.0"
 #define LF_PROTO_VERSION 1

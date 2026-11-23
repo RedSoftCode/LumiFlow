@@ -8,6 +8,8 @@ pub const FPS: f32 = 30.0;
 pub struct Settings {
     pub driver: String,
     pub ip: String,
+    /// IP address of a Lumiflow bridge that also gets the screen (radio lamps); "" = none
+    pub bridge: String,
     /// 0 = the driver's default LED count
     pub leds: u32,
     /// left, top, right, bottom: relative proportions, or exact LED counts when `layout_manual`
@@ -52,6 +54,7 @@ impl Default for Settings {
         Settings {
             driver: "govee".into(),
             ip: String::new(),
+            bridge: String::new(),
             leds: 0,
             layout: [3, 5, 3, 4],
             layout_manual: false,

@@ -14,7 +14,7 @@ use lumiflow_core::colors::to_hex;
 use lumiflow_core::settings::PRESETS;
 use lumiflow_core::tty::{PortInfo, Tty};
 use lumiflow_core::{flash, lamp};
-use lumiflow_core::{driver_infos, make_driver, Engine, FrameSource, Mode, Settings};
+use lumiflow_core::{driver_infos, make_output, Engine, FrameSource, Mode, Settings};
 use serde_json::{json, Value};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -80,7 +80,7 @@ fn start_engine(app: &AppHandle, mode: Mode) {
         *state.last_error.lock().unwrap() = Some(("no_ip".into(), "No IP address set".into()));
         return;
     }
-    let driver = match make_driver(&settings.driver, settings.ip.trim()) {
+    let driver = match make_output(&settings.driver, settings.ip.trim(), &settings.bridge) {
         Ok(d) => d,
         Err(e) => {
             *state.last_error.lock().unwrap() = Some(("bad_driver".into(), e));
