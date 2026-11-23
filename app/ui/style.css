@@ -227,3 +227,21 @@ input[type=text]:focus,input[type=password]:focus{border-color:var(--acc);box-sh
 #lamp .btnrow.left{margin:0 0 12px}
 #net-edit-row{margin:2px 0 14px}
 @media (max-width:640px){.sides{grid-template-columns:1fr}.corner-text{max-width:none}}
+/* Sections that open and close (Configuration page) */
+.acc{margin-top:12px;padding:0 22px}
+.acc-head{display:flex;align-items:center;gap:12px;width:100%;padding:17px 0;background:none;border:0;color:inherit;font:inherit;cursor:pointer;text-align:left}
+.acc-title{flex:1;font-weight:600;font-size:15px}
+.acc-sum{font-size:12.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:55%}
+.acc-chev{flex:none;width:18px;height:18px;fill:none;stroke:var(--faint);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .25s}
+.acc.open .acc-chev{transform:rotate(180deg)}
+.acc-body{display:grid;grid-template-rows:0fr;transition:grid-template-rows .25s ease}
+.acc.open .acc-body{grid-template-rows:1fr}
+.acc-inner{overflow:hidden;min-height:0}
+.acc-inner.panel{padding:0;margin:0;border-top:1px solid transparent}
+.acc-inner.stage{padding:0;border-top:1px solid transparent}
+.acc.open .acc-inner{border-top-color:var(--line)}
+.acc.open .acc-inner.stage{padding:12px 0 16px}
+.acc.open .acc-inner.panel{padding-bottom:8px}
+.acc-inner .field:last-child,.acc-inner .hint:last-child{border-bottom:0}
+.acc{margin-top:10px}
+#net-sections .acc{margin-top:0}

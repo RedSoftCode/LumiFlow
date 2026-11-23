@@ -6,7 +6,8 @@ The desktop app and the board firmware have their own versions. Firmware history
 ## 0.6.0
 
 - New **Configuration** page, opened with the *Configure* button of the *Light strip* page (the
-  button also sums up the strip: LEDs, firmware, Wi-Fi state). Compact sections, Wi-Fi first:
+  button also sums up the strip: LEDs, firmware, Wi-Fi state). Sections open and close
+  (with their state shown on the closed header, and the choice remembered), Wi-Fi first:
   - **Wi-Fi and home automation**: Wi-Fi network and password, MQTT server, port, user and
     password, sent to the board over USB (firmware 0.3.1+), with the live Wi-Fi and MQTT state.
     The form stays folded once the board is connected.

@@ -91,8 +91,9 @@
       </header>
 
       <div id="net-sections" hidden>
-        <h2 class="sec" data-i="sec_net"></h2>
-        <div class="glass panel">
+        <div class="glass acc" data-acc="net">
+          <button class="acc-head" type="button"><span class="acc-title" data-i="sec_net"></span><span class="acc-sum" id="sum-net"></span><svg class="acc-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+          <div class="acc-body"><div class="acc-inner panel">
           <div class="field"><span data-i="net_wifi"></span><span class="state" id="net-wifi-state"></span></div>
           <div class="field"><span data-i="net_mqtt"></span><span class="state" id="net-mqtt-state"></span></div>
           <p class="hint" id="net-status-hint"></p>
@@ -114,22 +115,26 @@
             <div class="btnrow left"><button class="btn on" id="net-save"></button></div>
             <p class="hint" id="net-progress" hidden></p>
           </div>
+          </div></div>
         </div>
       </div>
 
       <div id="board-sections" hidden>
-        <h2 class="sec" data-i="sec_board"></h2>
-        <div class="glass panel" id="lamp">
+        <div class="glass acc" data-acc="board">
+          <button class="acc-head" type="button"><span class="acc-title" data-i="sec_board"></span><span class="acc-sum" id="sum-board"></span><svg class="acc-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+          <div class="acc-body"><div class="acc-inner panel" id="lamp">
           <div class="field"><span data-i="board_status"></span><span class="state" id="lamp-state"></span></div>
           <p class="hint" id="lamp-status"></p>
           <div class="btnrow left" id="lamp-actions" hidden><button class="btn on" id="lamp-install"></button></div>
           <div class="field"><span data-i="lamp_psu"></span><select id="lamp-psu"></select></div>
           <p class="hint" id="pw-verdict"></p>
+          </div></div>
         </div>
       </div>
 
-      <h2 class="sec" data-i="sec_layout"></h2>
-      <div class="glass panel" id="layout-panel">
+      <div class="glass acc" data-acc="layout">
+          <button class="acc-head" type="button"><span class="acc-title" data-i="sec_layout"></span><span class="acc-sum" id="sum-layout"></span><svg class="acc-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+          <div class="acc-body"><div class="acc-inner panel" id="layout-panel">
         <div class="field">
           <span data-i="leds"></span>
           <input type="number" class="num" id="leds" min="1" step="1" inputmode="numeric">
@@ -156,17 +161,20 @@
           <div class="segc" id="dir"><button data-v="cw"></button><button data-v="ccw"></button></div></div>
         <div class="field"><span data-i="rotate"></span><input type="number" class="num" id="rotate" min="0" step="1" inputmode="numeric"></div>
         <p class="hint" data-i="rotate_hint"></p>
-      </div>
+          </div></div>
+        </div>
 
-      <h2 class="sec" data-i="calib"></h2>
-      <div class="glass stage small compact">
+        <div class="glass acc" data-acc="test">
+          <button class="acc-head" type="button"><span class="acc-title" data-i="calib"></span><span class="acc-sum" id="sum-test"></span><svg class="acc-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+          <div class="acc-body"><div class="acc-inner stage small compact">
         <svg class="preview" id="pv-strip" viewBox="0 0 1000 620" preserveAspectRatio="xMidYMid meet"></svg>
         <div class="btnrow">
           <button class="btn" id="test-rainbow"></button>
           <button class="btn" id="test-edges"></button>
         </div>
         <p class="hint center" id="calib-hint"></p>
-      </div>
+          </div></div>
+        </div>
 
     </section>
 
