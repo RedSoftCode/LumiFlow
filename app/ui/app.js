@@ -6,7 +6,6 @@ const ICONS = {
   sync: '<svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12" rx="2.5"/><path d="M8 20h8M12 16.5V20"/></svg>',
   strip: '<svg viewBox="0 0 24 24"><path d="M3 8h18M3 16h18"/><circle cx="6" cy="8" r="1.2"/><circle cx="12" cy="8" r="1.2"/><circle cx="18" cy="8" r="1.2"/><circle cx="6" cy="16" r="1.2"/><circle cx="12" cy="16" r="1.2"/><circle cx="18" cy="16" r="1.2"/></svg>',
   settings: '<svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>',
-  config: '<svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M10 7V4M14 7V4M10 20v-3M14 20v-3M7 10H4M7 14H4M20 10h-3M20 14h-3"/></svg>',
   responsive: '<svg viewBox="0 0 24 24"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/></svg>',
   balanced: '<svg viewBox="0 0 24 24"><path d="M12 4v16M5 8l7-1 7 1M5 8l-2.5 6a3.5 3 0 0 0 5 0zM19 8l-2.5 6a3.5 3 0 0 0 5 0z"/></svg>',
   soft: '<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
@@ -72,7 +71,7 @@ function renderLamp() {
   const serial = isSerial();
   $("board-sections").hidden = !serial;
   $("net-sections").hidden = !serial;
-  $("strip-config-hint").hidden = !serial;
+  renderSummary();
   if (!serial) return;
   const isLamp = lamp && lamp.kind === "lamp";
   let state = ["", t("st_none")], msg = t("lamp_none"), action = "";
@@ -102,15 +101,27 @@ function renderPower(isLamp) {
     }
     sel.value = lamp.max_ma;
   }
-  const need = effLeds() * MA_PER_LED;
-  $("pw-need").textContent = amps(need);
-  const v = $("pw-verdict");
-  if (!isLamp) { $("pw-limit").textContent = "—"; v.textContent = t("pw_unknown"); return; }
+  const need = effLeds() * MA_PER_LED, v = $("pw-verdict");
+  if (!isLamp) { v.textContent = t("pw_unknown"); return; }
   const limit = lamp.max_ma;
-  $("pw-limit").textContent = limit === 0 ? t("pw_nolimit") : amps(limit);
   v.textContent = limit === 0 ? t("pw_v_nolimit", {need: amps(need)})
-    : limit >= need ? t("pw_v_ok")
-    : t("pw_v_dim", {limit: amps(limit), pct: Math.round((limit / need) * 100)});
+    : t("pw_line", {limit: amps(limit), need: amps(need)}) + " " +
+      (limit >= need ? t("pw_v_ok") : t("pw_v_dim", {limit: amps(limit), pct: Math.round((limit / need) * 100)}));
+}
+// The line under the "Configure" button of the Light strip page.
+function renderSummary() {
+  if (!loaded) return;
+  const parts = [t("cfg_leds", {n: effLeds()})];
+  if (isSerial()) {
+    if (lampBusy) parts.push(t("st_busy"));
+    else if (!lamp || lamp.kind !== "lamp") parts.push(t("cfg_no_board"));
+    else {
+      parts.push(t("cfg_fw", {fw: lamp.fw}));
+      if (lamp.network && !lamp.paired) parts.push(lamp.mqtt ? t("cfg_net_ok") : lamp.wifi ? t("cfg_mqtt_off") : t("cfg_wifi_off"));
+      if (lamp.update) parts.push(t("cfg_update"));
+    }
+  }
+  $("cfg-summary").textContent = parts.join(" · ");
 }
 async function lampScan() {
   if (!TAURI || !loaded || installing || net.saving || document.hidden || drv().id !== "serial") return;
@@ -150,7 +161,7 @@ async function lampPower(value) {
 
 /* Wi-Fi and MQTT (Home Assistant / Focus Home). The board never tells its passwords, nor even
    its network name: what was last sent is remembered here (passwords excepted). */
-const net = {saving: false, done: 0, total: 0, filled: false};
+const net = {saving: false, done: 0, total: 0, filled: false, open: null};
 const NET_KEY = "lumiflow.net";
 const NET_FIELDS = {ssid: "net-ssid", host: "net-host", port: "net-port", user: "net-user"};
 function netSaved() { try { return JSON.parse(localStorage.getItem(NET_KEY)) || {}; } catch (e) { return {}; } }
@@ -173,6 +184,12 @@ function renderNet(isLamp) {
   setState("net-wifi-state", wifi);
   setState("net-mqtt-state", mqtt);
   $("net-status-hint").textContent = hint;
+  // the form stays folded once the board is connected; it opens by itself when something is missing
+  if (net.open === null && isLamp && ok && !paired) net.open = !lamp.wifi || !lamp.mqtt;
+  const open = !!net.open || net.saving;
+  $("net-form").hidden = !open || !ok || paired;
+  $("net-edit-row").hidden = open || !ok || paired;
+  $("net-edit").textContent = t("net_edit");
   const can = ok && !lampBusy && !installing && !net.saving;
   document.querySelectorAll("#net-form input").forEach((i) => (i.disabled = !can));
   $("net-save").disabled = !can;
@@ -211,6 +228,7 @@ async function netSave() {
     $("net-wpass").value = ""; $("net-mpass").value = "";
     Object.assign(lamp, {port: r.port, wifi: r.wifi, mqtt: r.mqtt, ip: r.ip});
     toast(r.mqtt ? t("net_done_ok") : r.wifi ? t("net_done_wifi") : t("net_done_nowifi"));
+    if (r.mqtt) net.open = false;
   } catch (e) { toast(String(e)); }
   clearInterval(tick);
   net.saving = false;
@@ -389,8 +407,8 @@ function renderControls() {
   $("ip").inputMode = d.id === "serial" ? "text" : "decimal";
   document.querySelector('[data-i="ip"]').textContent = t(d.id === "serial" ? "port" : "ip");
   $("leds-hint").textContent = t("max_leds", {n: d.max_leds});
-  $("strip-config-hint").textContent = t("strip_config_hint");
   renderLamp();
+  renderSummary();
   $("calib-hint").textContent = t("calib_hint");
   renderPreviews();
 }
@@ -404,9 +422,9 @@ function renderLayout(total) {
     else inp.removeAttribute("max");
     if (document.activeElement !== inp) { inp.value = manual ? S.layout[i] : c[i]; inp.classList.remove("bad"); }
   });
-  $("lay-hint").textContent = t(manual ? "lay_manual_hint" : "lay_auto_hint");
+  // one short line under the sides: the count, and in manual mode how to count them
   $("lay-count").textContent = !manual ? t("lay_auto_count", {n: total})
-    : sum < total ? t("lay_left", {n: sum, total, rest: total - sum}) : t("lay_full", {n: sum, total});
+    : (sum < total ? t("lay_left", {n: sum, total, rest: total - sum}) : t("lay_full", {n: sum, total})) + " " + t("lay_manual_hint");
   const corner = (S.corner || 0) % 4;
   document.querySelectorAll("#corners button").forEach((b) => b.classList.toggle("on", +b.dataset.c === corner));
   document.querySelectorAll("#dir button").forEach((b) => {
@@ -483,7 +501,7 @@ function renderStatic() {
   document.querySelectorAll("[data-i]").forEach((e) => (e.textContent = t(e.dataset.i)));
   const nav = $("nav");
   nav.innerHTML = "";
-  for (const [id, icon] of [["sync", ICONS.sync], ["strip", ICONS.strip], ["config", ICONS.config], ["settings", ICONS.settings]]) {
+  for (const [id, icon] of [["sync", ICONS.sync], ["strip", ICONS.strip], ["settings", ICONS.settings]]) {
     const b = document.createElement("button");
     b.dataset.page = id;
     b.innerHTML = icon + `<span>${t("nav_" + id)}</span>`;
@@ -525,7 +543,9 @@ function renderStatic() {
 function showPage(id, keep) {
   showPage.cur = id;
   document.querySelectorAll(".page").forEach((p) => (p.hidden = p.id !== "page-" + id));
-  document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", b.dataset.page === id));
+  const navId = id === "config" ? "strip" : id; // Configuration belongs to the Light strip page
+  document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", b.dataset.page === navId));
+  if (id === "config") document.querySelector("main").scrollTop = 0;
   if (!keep) { try { localStorage.setItem("lumiflow.page", id); } catch (e) {} }
   if (id === "strip" || id === "config") lampScan();
 }
@@ -554,6 +574,9 @@ function bind() {
   $("lamp-install").onclick = lampInstall;
   $("lamp-psu").onchange = (e) => lampPower(+e.target.value);
   $("net-save").onclick = netSave;
+  $("net-edit").onclick = () => { net.open = true; renderLamp(); $("net-ssid").focus(); };
+  $("open-config").onclick = () => showPage("config");
+  $("config-back").onclick = () => showPage("strip");
   document.querySelectorAll("#net-form input").forEach((i) => (i.onkeydown = (e) => { if (e.key === "Enter") netSave(); }));
   document.querySelectorAll("#lang button").forEach((b) => (b.onclick = () => { L = b.dataset.v; set("lang", L); renderStatic(); }));
   // Numbers are typed, and applied when the field is left or Enter is pressed (not at each key).
