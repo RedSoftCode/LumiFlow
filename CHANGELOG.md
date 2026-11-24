@@ -3,6 +3,16 @@
 The desktop app and the board firmware have their own versions. Firmware history:
 [`firmware/CHANGELOG.md`](firmware/CHANGELOG.md).
 
+## 0.6.2
+
+- **Updates from inside Lumiflow.** At start and every 6 hours Lumiflow asks GitHub whether a
+  newer version is published. A message and a dot on *Settings* say so; *Settings → Lumiflow
+  updates* shows what's new and installs it in one click: the AppImage replaces itself and
+  Lumiflow restarts on its own (Windows: the installer runs in passive mode). Copies installed
+  from a .deb or an .rpm are pointed to the release page instead.
+- Releases publish themselves: a new version number merged on `main` creates the release, its
+  notes (from this file) and its installers.
+
 ## 0.6.1
 
 - Wi-Fi and home automation: the examples in empty fields (`e.g. 192.168.1.10`, `1883 by

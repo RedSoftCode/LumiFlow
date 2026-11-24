@@ -1,6 +1,7 @@
 // Lumiflow desktop app (Tauri 2): window, tray icon, settings, and the glue to the core engine.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod update;
 mod capture;
 #[cfg(all(target_os = "linux", feature = "pw-direct"))]
 mod capture_pw;
@@ -444,6 +445,27 @@ fn lamp_install(state: State<'_, AppState>, port: String) -> Result<Value, Strin
     }
 }
 
+// ------------------------------------------------------------------ app updates
+
+/// Is a newer Lumiflow published? See update.rs.
+#[tauri::command(async)]
+fn app_update_check() -> Result<Value, String> {
+    update::check()
+}
+
+#[tauri::command]
+fn app_update_progress() -> u32 {
+    update::PROGRESS.load(Ordering::Relaxed)
+}
+
+/// Downloads and starts the new version, then quits this one.
+#[tauri::command(async)]
+fn app_update_install(app: AppHandle, url: String, size: u64) -> Result<(), String> {
+    update::install(&url, size)?;
+    quit(&app);
+    Ok(())
+}
+
 // ------------------------------------------------------------------ app
 
 fn main() {
@@ -460,7 +482,10 @@ fn main() {
             lamp_progress,
             lamp_install,
             lamp_network,
-            lamp_network_progress
+            lamp_network_progress,
+            app_update_check,
+            app_update_progress,
+            app_update_install
         ])
         .setup(|app| {
             let dir = app.path().app_config_dir()?;

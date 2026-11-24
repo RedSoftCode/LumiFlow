@@ -457,6 +457,7 @@ function renderControls() {
   $("leds-hint").textContent = t("max_leds", {n: d.max_leds});
   renderLamp();
   renderSummary();
+  renderUpd();
   $("net-host").placeholder = t("net_host_ph");
   $("net-port").placeholder = t("net_port_ph");
   $("calib-hint").textContent = t("calib_hint");
@@ -627,6 +628,9 @@ function bind() {
   $("lamp-install").onclick = lampInstall;
   $("lamp-psu").onchange = (e) => lampPower(+e.target.value);
   $("net-save").onclick = netSave;
+  $("upd-check").onclick = () => updCheck(true);
+  $("upd-install").onclick = updInstall;
+  $("upd-notes").onclick = () => { upd.notes = !upd.notes; renderUpd(); };
   $("net-edit").onclick = () => { net.open = true; renderLamp(); $("net-ssid").focus(); };
   document.querySelectorAll(".acc").forEach((a) => {
     a.querySelector(".acc-head").onclick = () => accSet(a.dataset.acc, !a.classList.contains("open"), true);
@@ -686,6 +690,71 @@ function bind() {
   };
 }
 
+/* ---------------------------------------------------------------- app updates */
+// Lumiflow checks GitHub at start and every 6 hours; Settings shows the result and installs.
+const upd = {info: null, error: "", checking: false, busy: false, pct: 0, notes: false, told: ""};
+async function updCheck(manual) {
+  if (!TAURI || upd.busy) return;
+  upd.checking = true; renderUpd();
+  try {
+    upd.info = await TAURI("app_update_check");
+    upd.error = "";
+    if (upd.info.available && upd.told !== upd.info.latest) {
+      upd.told = upd.info.latest;
+      if (!manual) toast(t("upd_toast", {v: upd.info.latest}));
+    }
+  } catch (e) { upd.error = String(e); }
+  upd.checking = false;
+  renderUpd();
+}
+function renderUpd() {
+  if (!loaded) return;
+  $("upd-panel").hidden = !TAURI;
+  const i = upd.info, st = $("upd-state");
+  let pill = ["", ""], text = "";
+  if (upd.busy) { pill = ["warn", t("upd_busy")]; text = t("upd_installing", {p: upd.pct}); }
+  else if (upd.checking && !i) { pill = ["", t("upd_checking")]; }
+  else if (upd.error && !i) { pill = ["bad", t("upd_err")]; text = t("upd_err_text"); }
+  else if (i && i.available) {
+    pill = ["warn", t("upd_new", {v: i.latest})];
+    text = i.can_install ? t("upd_text_new", {v: i.latest, cur: i.current}) : t("upd_text_manual", {v: i.latest, page: i.page});
+  } else if (i) { pill = ["ok", t("upd_ok")]; text = t("upd_text_ok", {v: i.current}); }
+  setState("upd-state", pill);
+  st.hidden = !pill[1];
+  $("upd-text").textContent = text;
+  $("upd-install").hidden = !(i && i.can_install) || upd.busy;
+  $("upd-install").textContent = t("upd_install");
+  $("upd-notes").hidden = !(i && i.available && i.notes) || upd.busy;
+  $("upd-notes").textContent = upd.notes ? t("upd_hide_notes") : t("upd_notes");
+  $("upd-notes-box").hidden = !upd.notes || !(i && i.notes);
+  $("upd-notes-box").textContent = (i && i.notes) || "";
+  $("upd-check").hidden = upd.busy;
+  $("upd-check").disabled = upd.checking;
+  $("upd-check").textContent = upd.checking ? t("upd_checking") : t("upd_check");
+  // a dot on Settings while a new version waits
+  const nav = document.querySelector('#nav button[data-page="settings"]');
+  if (nav) {
+    let dot = nav.querySelector(".nav-dot");
+    const show = !!(i && i.available);
+    if (show && !dot) { dot = document.createElement("span"); dot.className = "nav-dot"; nav.append(dot); }
+    if (!show && dot) dot.remove();
+  }
+}
+async function updInstall() {
+  const i = upd.info;
+  if (!i || !i.can_install || upd.busy) return;
+  upd.busy = true; upd.pct = 0; renderUpd();
+  const tick = setInterval(async () => { try { upd.pct = await TAURI("app_update_progress"); renderUpd(); } catch (e) {} }, 300);
+  try {
+    // on success Lumiflow quits here and the new version starts by itself
+    await TAURI("app_update_install", {url: i.asset.url, size: i.asset.size || 0});
+  } catch (e) {
+    toast(t("upd_failed", {e: String(e)}));
+  }
+  clearInterval(tick);
+  upd.busy = false; renderUpd();
+}
+
 async function poll() {
   try {
     const data = await api("/api/state");
@@ -699,6 +768,7 @@ async function poll() {
       showPage.cur = ["sync", "strip", "config", "settings"].includes(page) ? page : "sync";
       renderStatic();
       if (data.state.v === "error" && data.state.code === "no_ip") showPage("strip");
+      setTimeout(() => updCheck(false), 3000); // after start-up, quietly
     }
     const ver = "v" + data.version + (data.backend ? " · " + data.backend : "");
     if ($("version").textContent !== ver) { $("version").textContent = ver; $("about-version").textContent = ver; }
@@ -713,4 +783,5 @@ bind();
 poll();
 setInterval(() => { if (!document.hidden) poll(); }, 250);
 setInterval(lampScan, 2500);
+setInterval(() => updCheck(false), 6 * 3600 * 1000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
