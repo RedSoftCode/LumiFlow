@@ -245,3 +245,7 @@ input[type=text]:focus,input[type=password]:focus{border-color:var(--acc);box-sh
 .acc-inner .field:last-child,.acc-inner .hint:last-child{border-bottom:0}
 .acc{margin-top:10px}
 #net-sections .acc{margin-top:0}
+
+/* An example in an empty field must never look like a value */
+input::placeholder{color:var(--faint);opacity:.55;font-style:italic}
+#net-port{width:150px}

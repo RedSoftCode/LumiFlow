@@ -51,6 +51,27 @@ pub struct LampInfo {
     pub ip: String,
     /// Paired with a Lumiflow bridge: it then leaves Wi-Fi and listens to the bridge by radio.
     pub paired: bool,
+    /// The USB screen sync is running (firmware 0.4.1+).
+    pub sync: bool,
+    /// Which network settings are stored in the board (firmware 0.4.1+; `None` on older ones).
+    pub stored: Option<StoredNet>,
+}
+
+/// Which Wi-Fi / MQTT settings a board has stored. The values themselves never leave the board.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct StoredNet {
+    pub ssid: bool,
+    pub wifi_pass: bool,
+    pub mqtt_host: bool,
+    pub mqtt_user: bool,
+    pub mqtt_pass: bool,
+}
+
+impl StoredNet {
+    /// Everything the board needs before it even tries the MQTT broker.
+    pub fn mqtt_ready(&self) -> bool {
+        self.ssid && self.mqtt_host && self.mqtt_user && self.mqtt_pass
+    }
 }
 
 /// `'L' 'F' 'c' cmd len payload sum`
@@ -116,6 +137,14 @@ pub fn parse_info(answer: &str) -> Result<LampInfo, String> {
         mqtt: flag("mqtt"),
         ip: text("ip"),
         paired: flag("paired"),
+        sync: flag("sync"),
+        stored: get("has_ssid").map(|_| StoredNet {
+            ssid: flag("has_ssid"),
+            wifi_pass: flag("has_wifi_pass"),
+            mqtt_host: flag("has_mqtt_host"),
+            mqtt_user: flag("has_mqtt_user"),
+            mqtt_pass: flag("has_mqtt_pass"),
+        }),
     };
     if info.fw.is_empty() {
         return Err("the board did not say which firmware it runs".into());
@@ -405,6 +434,19 @@ pub(crate) mod tests {
         assert!(set_str_frame(KEY_WIFI_PASS, &"x".repeat(MAX_STR_LEN)).is_ok());
         assert!(set_str_frame(KEY_WIFI_PASS, &"x".repeat(MAX_STR_LEN + 1)).is_err());
         assert_eq!(set_str(&mut lamp, 99, "x").unwrap_err(), "unknown string setting");
+    }
+
+    #[test]
+    fn stored_settings_are_flags_only() {
+        let info = parse_info(
+            r#"{"fw":"0.4.1","leds":200,"wifi":true,"mqtt":false,"sync":true,"has_ssid":true,"has_wifi_pass":true,"has_mqtt_host":false,"has_mqtt_user":true,"has_mqtt_pass":true}"#,
+        )
+        .unwrap();
+        let st = info.stored.unwrap();
+        assert!(info.sync && st.ssid && st.wifi_pass && !st.mqtt_host && st.mqtt_user && st.mqtt_pass);
+        assert!(!st.mqtt_ready());
+        // older firmware: unknown, not "missing"
+        assert_eq!(parse_info(r#"{"fw":"0.4.0","leds":60}"#).unwrap().stored, None);
     }
 
     #[test]
