@@ -247,7 +247,11 @@ fn board_json(port: &PortInfo, board: &lamp::Board) -> Value {
         lamp::Board::Lamp(i) => json!({
             "port": port.path, "kind": "lamp", "fw": i.fw, "board": i.board, "leds": i.leds,
             "max_ma": i.max_ma, "order": i.order, "idle_ms": i.idle_ms,
-            "wifi": i.wifi, "mqtt": i.mqtt, "ip": i.ip, "paired": i.paired,
+            "wifi": i.wifi, "mqtt": i.mqtt, "ip": i.ip, "paired": i.paired, "sync": i.sync,
+            "stored": i.stored.map(|n| json!({
+                "ssid": n.ssid, "wifi_pass": n.wifi_pass, "mqtt_host": n.mqtt_host,
+                "mqtt_user": n.mqtt_user, "mqtt_pass": n.mqtt_pass
+            })),
             "network": !lamp::newer("0.3.1", &i.fw),
             "update": !LAMP_IMAGE.is_empty() && i.board == "s2mini" && lamp::newer(LAMP_FW_VERSION, &i.fw),
         }),
@@ -372,11 +376,23 @@ fn lamp_network(
         NET_DONE.fetch_add(1, Ordering::Relaxed);
         path = reopen()?;
     }
-    // give it a few seconds to join the network, then report what it says
-    sleep(Duration::from_secs(4));
+    // Joining Wi-Fi then the broker takes a while: ask every second, for up to 25 s, until the
+    // board is connected (to the broker too when everything it needs for it is stored).
     let mut tty = Tty::open(&path).map_err(|e| e.to_string())?;
-    let i = lamp::hello(&mut tty)?;
-    Ok(json!({"port": path, "wifi": i.wifi, "mqtt": i.mqtt, "ip": i.ip}))
+    let mut i = lamp::hello(&mut tty)?;
+    for _ in 0..25 {
+        let wants_mqtt = i.stored.map_or(true, |n| n.mqtt_ready());
+        if i.wifi && (i.mqtt || !wants_mqtt) {
+            break;
+        }
+        sleep(Duration::from_secs(1));
+        i = lamp::hello(&mut tty)?;
+    }
+    let stored = i.stored.map(|n| json!({
+        "ssid": n.ssid, "wifi_pass": n.wifi_pass, "mqtt_host": n.mqtt_host,
+        "mqtt_user": n.mqtt_user, "mqtt_pass": n.mqtt_pass
+    }));
+    Ok(json!({"port": path, "wifi": i.wifi, "mqtt": i.mqtt, "ip": i.ip, "stored": stored}))
 }
 
 #[tauri::command]

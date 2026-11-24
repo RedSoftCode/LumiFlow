@@ -2,6 +2,15 @@
 
 The firmware has its own version, independent from the desktop app's. Tags: `firmware-vX.Y.Z`.
 
+## 0.4.1
+
+- Home Assistant: a second entity on the same device, **Synchro Ambilight** (binary sensor,
+  `lumiflow/<device>/sync`, retained), on while the USB screen sync is running. Dashboards can
+  show which lights follow the screen.
+- The info line tells whether the screen sync is running (`sync`) and which network settings are
+  stored (`has_ssid`, `has_wifi_pass`, `has_mqtt_host`, `has_mqtt_user`, `has_mqtt_pass`), never
+  their values. Lumiflow uses it to say exactly what is missing.
+
 ## 0.4.0
 
 - New role: **radio lamp**. Paired with a Lumiflow bridge (hold the BOOT button 3 s, or command

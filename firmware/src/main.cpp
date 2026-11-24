@@ -104,6 +104,7 @@ static String deviceId() {
 }
 static String baseTopic() { return "lumiflow/" + deviceId(); }
 static String discoveryTopic() { return "homeassistant/light/" + deviceId() + "/config"; }
+static String syncDiscoveryTopic() { return "homeassistant/binary_sensor/" + deviceId() + "_sync/config"; }
 
 static bool isUsbActive() {
   if (lastFrame == 0) return false;
@@ -155,13 +156,17 @@ static void sendInfo() {
     "LF {\"role\":\"lamp\",\"fw\":\"%s\",\"proto\":%d,\"board\":\"%s\",\"leds\":%u,"
     "\"pin\":%u,\"order\":\"%s\",\"max_ma\":%u,\"idle_ms\":%u,\"dropped\":%lu,"
     "\"wifi\":%s,\"mqtt\":%s,\"ip\":\"%s\",\"segments\":%u,\"paired\":%s,\"pairing\":%s,"
-    "\"lamp_id\":%u,\"channel\":%u}\n",
+    "\"lamp_id\":%u,\"channel\":%u,\"sync\":%s,\"has_ssid\":%s,\"has_wifi_pass\":%s,"
+    "\"has_mqtt_host\":%s,\"has_mqtt_user\":%s,\"has_mqtt_pass\":%s}\n",
     LF_FW_VERSION, LF_PROTO_VERSION, LF_BOARD, (unsigned)cfg.leds, (unsigned)cfg.pin,
                 ORDERS[cfg.order].name, (unsigned)cfg.maxMa, (unsigned)cfg.idleMs,
                 (unsigned long)parser.dropped(), WiFi.status() == WL_CONNECTED ? "true" : "false",
                 mqtt.connected() ? "true" : "false", ip.c_str(), (unsigned)cfg.segments,
                 paired ? "true" : "false", pairing ? "true" : "false", (unsigned)lampId,
-                (unsigned)radioChannel);
+                (unsigned)radioChannel, isUsbActive() ? "true" : "false",
+                wifiSsid.isEmpty() ? "false" : "true", wifiPass.isEmpty() ? "false" : "true",
+                mqttHost.isEmpty() ? "false" : "true", mqttUser.isEmpty() ? "false" : "true",
+                mqttPass.isEmpty() ? "false" : "true");
 }
 
 static void sendError(const char *what) { Serial.printf("LF {\"error\":\"%s\"}\n", what); }
@@ -257,6 +262,34 @@ static void publishHaState() {
   mqtt.publish(stateTopic.c_str(), buf, true);
 }
 
+// Tells Home Assistant whether the screen sync (USB Ambilight) is running.
+static void publishSync(bool on) {
+  if (!mqtt.connected()) return;
+  mqtt.publish((baseTopic() + "/sync").c_str(), on ? "ON" : "OFF", true);
+}
+
+static void publishSyncDiscovery(const String &displayName) {
+  JsonDocument doc;
+  String id = deviceId();
+  String base = baseTopic();
+  doc["name"] = "Synchro Ambilight";
+  doc["unique_id"] = id + "_sync";
+  doc["state_topic"] = base + "/sync";
+  doc["payload_on"] = "ON";
+  doc["payload_off"] = "OFF";
+  doc["device_class"] = "running";
+  doc["icon"] = "mdi:television-ambient-light";
+  doc["availability_topic"] = base + "/availability";
+  doc["payload_available"] = "online";
+  doc["payload_not_available"] = "offline";
+  JsonObject dev = doc["device"].to<JsonObject>();
+  dev["identifiers"][0] = id; // same device as the light
+  dev["name"] = displayName;
+  char buf[640];
+  serializeJson(doc, buf);
+  mqtt.publish(syncDiscoveryTopic().c_str(), buf, true);
+}
+
 static void publishHaDiscovery() {
   JsonDocument doc;
   String id = deviceId();
@@ -288,6 +321,7 @@ static void publishHaDiscovery() {
   char buf[768];
   serializeJson(doc, buf);
   mqtt.publish(configTopic.c_str(), buf, true);
+  publishSyncDiscovery(displayName);
 }
 
 static void mqttCallback(char *topic, byte *payload, unsigned int length) {
@@ -340,6 +374,7 @@ static void networkTick() {
         mqtt.publish(availabilityTopic.c_str(), "online", true);
         publishHaDiscovery();
         publishHaState();
+        publishSync(isUsbActive());
       }
     }
   } else {
@@ -738,6 +773,7 @@ void loop() {
   if (wasUsbActive && !usbNow && haState) {
     applyHaLight(); // Restaure l'état Home Assistant quand l'Ambilight s'arrête
   }
+  if (usbNow != wasUsbActive) publishSync(usbNow); // badge « Ambilight » côté domotique
   wasUsbActive = usbNow;
 
   idleTick();

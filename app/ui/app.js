@@ -193,6 +193,16 @@ const net = {saving: false, done: 0, total: 0, filled: false, open: null};
 const NET_KEY = "lumiflow.net";
 const NET_FIELDS = {ssid: "net-ssid", host: "net-host", port: "net-port", user: "net-user"};
 function netSaved() { try { return JSON.parse(localStorage.getItem(NET_KEY)) || {}; } catch (e) { return {}; } }
+// Settings the board still lacks (firmware 0.4.1+ tells which ones it has, never their values).
+function netMissing(stored, sending = {}) {
+  if (!stored) return [];
+  const list = [];
+  if (!stored.ssid && !sending.wifiSsid) list.push(t("net_ssid"));
+  if (!stored.mqtt_host && !sending.mqttHost) list.push(t("net_host"));
+  if (!stored.mqtt_user && !sending.mqttUser) list.push(t("net_user"));
+  if (!stored.mqtt_pass && !sending.mqttPass) list.push(t("net_mpass"));
+  return list.map((s) => s.charAt(0).toLowerCase() + s.slice(1)); // "MQTT" keeps its capitals
+}
 function renderNet(isLamp) {
   if (!net.filled) {
     const saved = netSaved();
@@ -207,7 +217,10 @@ function renderNet(isLamp) {
   else {
     wifi = lamp.wifi ? ["ok", lamp.ip ? t("net_on_ip", {ip: lamp.ip}) : t("net_on")] : ["bad", t("net_off")];
     mqtt = lamp.mqtt ? ["ok", t("net_on")] : ["bad", t("net_off")];
-    hint = lamp.mqtt ? t("net_all_ok") : lamp.wifi ? t("net_mqtt_hint") : t("net_wifi_hint");
+    const missing = netMissing(lamp.stored);
+    hint = lamp.mqtt ? t("net_all_ok")
+      : missing.length ? t("net_missing", {list: missing.join(", ")})
+      : lamp.wifi ? t("net_mqtt_hint") : t("net_wifi_hint");
   }
   setState("net-wifi-state", wifi);
   setState("net-mqtt-state", mqtt);
@@ -248,6 +261,9 @@ async function netSave() {
     mqttUser: changed("user") ? now.user : null,
     mqttPass: $("net-mpass").value || null,
   };
+  // Do not leave the board half set up: everything it needs for MQTT must be there after saving
+  const still = netMissing(lamp.stored, args);
+  if (still.length) { toast(t("net_missing_save", {list: still.join(", ")})); return; }
   if (Object.entries(args).every(([k, v]) => k === "port" || v === null)) { toast(t("net_nothing")); return; }
   net.saving = true; net.done = 0; net.total = 0;
   renderLamp();
@@ -258,7 +274,7 @@ async function netSave() {
     const r = await TAURI("lamp_network", args);
     try { localStorage.setItem(NET_KEY, JSON.stringify({...saved, ...Object.fromEntries(Object.entries(now).filter(([, v]) => v))})); } catch (e) {}
     $("net-wpass").value = ""; $("net-mpass").value = "";
-    Object.assign(lamp, {port: r.port, wifi: r.wifi, mqtt: r.mqtt, ip: r.ip});
+    Object.assign(lamp, {port: r.port, wifi: r.wifi, mqtt: r.mqtt, ip: r.ip, stored: r.stored || lamp.stored});
     toast(r.mqtt ? t("net_done_ok") : r.wifi ? t("net_done_wifi") : t("net_done_nowifi"));
     if (r.mqtt) net.open = false;
   } catch (e) { toast(String(e)); }
@@ -441,6 +457,8 @@ function renderControls() {
   $("leds-hint").textContent = t("max_leds", {n: d.max_leds});
   renderLamp();
   renderSummary();
+  $("net-host").placeholder = t("net_host_ph");
+  $("net-port").placeholder = t("net_port_ph");
   $("calib-hint").textContent = t("calib_hint");
   renderPreviews();
 }
@@ -566,7 +584,7 @@ function renderStatic() {
     b.style.setProperty("--g1", g[0]);
     b.style.setProperty("--g2", g[1]);
     b.innerHTML = `<span class="ic">${t("d_" + d.id).slice(0, 2)}</span><b>${t("d_" + d.id)}</b><small>${t("d_" + d.id + "_d")}</small>`;
-    b.onclick = () => { set("driver", d.id); set("leds", 0); };
+    b.onclick = () => { if (S.driver === d.id) return; set("driver", d.id); set("leds", 0); };
     dt.appendChild(b);
   }
   $("quit").textContent = t("quit");

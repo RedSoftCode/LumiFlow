@@ -82,6 +82,11 @@ LF {"error":"unknown setting"}
 `proto` is this document's version, `fw` the firmware's own version, `dropped` the number of
 frames refused since power-up. Hosts must ignore fields they do not know.
 
+Since firmware 0.3.1 the line also carries the network state (`wifi`, `mqtt`, `ip`) and, since
+0.4.1, `sync` (the USB screen sync is running) and which network settings are stored:
+`has_ssid`, `has_wifi_pass`, `has_mqtt_host`, `has_mqtt_user`, `has_mqtt_pass`. The values
+themselves are never sent back.
+
 ## Compatibility rules
 
 - `proto` only grows. A change that an older peer would misread gets a new number.
