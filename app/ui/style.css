@@ -395,3 +395,11 @@ body.idle #page-sync .stage::before{opacity:.14}
   #page-sync:not([hidden]){height:auto}
   .sync-grid{grid-template-columns:1fr}.stage.hero{min-height:320px}
 }
+
+/* 1.0.3: pages start right after the menu (no empty band on wide windows); Sync uses the width */
+.page{margin:0;max-width:980px}
+#page-sync{max-width:none}
+/* the label sits in the corner of the preview card, not over the LEDs */
+#page-sync .stage>.stage-label{position:absolute}
+/* the sparkle halo is a ring around the screen, never over it */
+#page-sync .stage::before{--fade:radial-gradient(ellipse 46% 47% at 50% 50%,transparent 52%,#000 64%,rgba(0,0,0,.6) 76%,transparent 96%)}

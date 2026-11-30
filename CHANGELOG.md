@@ -3,6 +3,13 @@
 The desktop app and the board firmware have their own versions. Firmware history:
 [`firmware/CHANGELOG.md`](firmware/CHANGELOG.md).
 
+## 1.0.3
+
+- *Sync*: the "Live preview" label is back in the corner of its card instead of over the LEDs.
+- The sparkle halo is a ring around the screen in the preview, no longer drawn over it.
+- Pages start right after the menu: no more empty band on wide windows. *Sync* uses the whole
+  width; the other pages keep a readable width.
+
 ## 1.0.2
 
 - *Sync* laid out as in the 1.0 design: the live preview on the left, the power button and the
