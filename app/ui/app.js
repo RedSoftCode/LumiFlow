@@ -406,6 +406,21 @@ function hexAvg(list) {
   const n = list.length;
   return `rgb(${Math.round(r / n)},${Math.round(g / n)},${Math.round(b / n)})`;
 }
+/* The window's glow keeps the hue of each side but not its dullness: an average of screen pixels
+   is dark and greyish, which made the glow almost invisible. Lift it to full brightness and push
+   it away from grey (LEDs are not affected: this is only the page's decoration). */
+function vivid(rgb) {
+  const m = rgb && rgb.match(/\d+/g);
+  if (!m) return rgb;
+  let [r, g, b] = m.map(Number);
+  const mx = Math.max(r, g, b);
+  if (mx < 8) return null; // black: keep the previous glow
+  const avg = (r + g + b) / 3;
+  [r, g, b] = [r, g, b].map((v) => avg + (v - avg) * 1.6);
+  const k = 255 / Math.max(r, g, b, 1);
+  [r, g, b] = [r, g, b].map((v) => Math.round(Math.min(255, Math.max(0, v * k))));
+  return `rgb(${r},${g},${b})`;
+}
 function paintBackground(counts, colors) {
   const root = document.documentElement.style;
   const live = colors.length === counts.reduce((a, b) => a + b, 0) && colors.length > 0;
@@ -414,7 +429,7 @@ function paintBackground(counts, colors) {
   let i = 0;
   ["l", "t", "r", "b"].forEach((k, side) => {
     const part = colors.slice(i, i + counts[side]); i += counts[side];
-    const c = hexAvg(part);
+    const c = vivid(hexAvg(part));
     if (c) root.setProperty("--c" + k, c);
   });
 }
@@ -441,7 +456,7 @@ function renderControls() {
   document.querySelectorAll("#lang button").forEach((b) => b.classList.toggle("on", b.dataset.v === L));
   document.querySelectorAll("#close_action button").forEach((b) => b.classList.toggle("on", b.dataset.v === S.close_action));
   $("close-field").hidden = !snap.tray;
-  document.querySelectorAll("#presets .tile").forEach((b) => b.classList.toggle("sel", b.dataset.p === S.preset));
+  document.querySelectorAll("#presets button").forEach((b) => b.classList.toggle("sel", b.dataset.p === S.preset));
   document.querySelectorAll("#drivers .tile").forEach((b) => b.classList.toggle("sel", b.dataset.d === S.driver));
   const d = drv(), n = effLeds();
   $("leds").max = d.max_leds;
@@ -574,11 +589,10 @@ function renderStatic() {
   pt.innerHTML = "";
   for (const p of ["responsive", "balanced", "soft"]) {
     const b = document.createElement("button");
-    b.className = "glass tile";
+    b.className = "mode-pill";
     b.dataset.p = p;
-    b.style.setProperty("--g1", PRESET_COLORS[p][0]);
-    b.style.setProperty("--g2", PRESET_COLORS[p][1]);
-    b.innerHTML = `<span class="ic">${ICONS[p]}</span><b>${t("p_" + p)}</b><small>${t("p_" + p + "_d")}</small>`;
+    b.title = t("p_" + p + "_d");
+    b.textContent = t("p_" + p);
     b.onclick = () => applyPreset(p);
     pt.appendChild(b);
   }
@@ -627,6 +641,7 @@ async function toggleMode(mode) {
 function bind() {
   $("power").onclick = () => toggleMode("sync");
   $("sbar-btn").onclick = () => toggleMode("sync");
+  $("sbar-lay").onclick = () => $("open-config").click();
   $("test-rainbow").onclick = () => toggleMode("rainbow");
   $("test-edges").onclick = () => toggleMode("edges");
   for (const id of ["brightness", "saturation", "depth"]) $(id).oninput = (e) => set(id, parseFloat(e.target.value));

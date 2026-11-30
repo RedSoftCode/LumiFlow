@@ -360,3 +360,38 @@ body.idle .sbar-glow{opacity:.1}body.idle .sbar-spark{opacity:.15}
 .screen-row{margin-top:6px;color:var(--faint);font-size:12.5px;text-align:center}
 .inline-link{color:#c9c0ff;font-size:12.5px;padding:2px 2px;border-radius:6px}
 .inline-link:hover{color:#fff;text-decoration:underline}
+
+/* =====================================================================
+   1.0.2: the Sync page laid out as in the validated mock-up — the live preview on the left,
+   power and controls in a column on the right, the bar pinned at the bottom of the window.
+   ===================================================================== */
+.page{max-width:1240px}
+#page-sync:not([hidden]){display:flex;flex-direction:column;height:calc(100vh - 84px);min-height:560px}
+#page-sync .head{margin-bottom:16px}
+.sync-grid{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px}
+.stage.hero{justify-content:center;min-height:0;padding:22px}
+.stage-label{position:absolute;left:26px;top:22px;font-size:12.5px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--faint)}
+.stage.hero .preview{max-width:720px;max-height:100%}
+#page-sync .stage::before{opacity:.55}
+body.idle #page-sync .stage::before{opacity:.14}
+.sync-side{display:flex;flex-direction:column;gap:16px;min-height:0}
+.power-card{padding:22px 18px 18px;display:flex;flex-direction:column;align-items:center;text-align:center}
+.power-card .power{margin-top:0}
+.power-card .power-label{margin-top:10px}
+.ctl-card{padding:20px 22px;display:flex;flex-direction:column;gap:20px}
+.ctl .row{margin-bottom:10px}
+.mode-pills{display:flex;gap:8px}
+.mode-pill{flex:1;padding:9px 0;border-radius:99px;border:1px solid rgba(255,255,255,.16);color:var(--mut);font-size:13.5px;
+  transition:border-color .2s,color .2s,background .2s}
+.mode-pill:hover{border-color:rgba(255,255,255,.3);color:var(--fg)}
+.mode-pill.sel{border-color:rgba(160,145,255,.6);color:#d4ccff;background:rgba(140,120,255,.12)}
+.sbar{flex:none;margin-top:18px}
+.sbar-lay{position:relative;flex:none;font-size:13.5px;color:#c9c0ff;padding:9px 16px;border-radius:99px;border:1px solid rgba(160,145,255,.4);
+  transition:background .2s}
+.sbar-lay:hover{background:rgba(140,120,255,.12)}
+/* a brighter glow now that it carries the screen's real hues */
+.g-glow{opacity:.3}.g-spark{opacity:.4}
+@media (max-width:1000px){
+  #page-sync:not([hidden]){height:auto}
+  .sync-grid{grid-template-columns:1fr}.stage.hero{min-height:320px}
+}
