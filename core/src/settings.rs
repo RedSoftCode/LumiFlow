@@ -42,6 +42,8 @@ pub struct Settings {
     pub off_on_exit: bool,
     /// start syncing when the app opens
     pub autostart: bool,
+    /// open the app (in the tray) when the session starts
+    pub login: bool,
     pub preset: String,
     /// "" = follow the system
     pub lang: String,
@@ -74,6 +76,7 @@ impl Default for Settings {
             single: false,
             off_on_exit: false,
             autostart: false,
+            login: false,
             preset: "responsive".into(),
             lang: String::new(),
             close_action: "ask".into(),
