@@ -419,3 +419,10 @@ body.idle #page-sync .stage::before{opacity:.14}
   mask-size:7px 7px,100% 100%;mask-composite:intersect}
 body:not(.idle){--gl:var(--cl);--gt:var(--ct);--gr:var(--cr)}
 body.idle .g-glow{opacity:.3}body.idle .g-dots{opacity:.4}
+/* the background texture uses the same four-pointed sparkles as the bar (Gemini-style), and
+   stops higher: about a third of the window */
+.g-dots{height:38vh;
+  -webkit-mask-image:radial-gradient(circle,transparent 3.4px,#000 3.6px),radial-gradient(circle,#000 2.4px,transparent 2.8px),linear-gradient(180deg,#000,rgba(0,0,0,.35) 40%,transparent);
+  -webkit-mask-size:7px 7px,7px 7px,100% 100%;-webkit-mask-position:0 0,3.5px 3.5px,0 0;-webkit-mask-composite:source-in,source-in;
+  mask-image:radial-gradient(circle,transparent 3.4px,#000 3.6px),radial-gradient(circle,#000 2.4px,transparent 2.8px),linear-gradient(180deg,#000,rgba(0,0,0,.35) 40%,transparent);
+  mask-size:7px 7px,7px 7px,100% 100%;mask-position:0 0,3.5px 3.5px,0 0;mask-composite:intersect,intersect}

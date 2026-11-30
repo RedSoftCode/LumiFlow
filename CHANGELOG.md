@@ -8,7 +8,7 @@ The desktop app and the board firmware have their own versions. Firmware history
 - *Sync*: the "Live preview" label is back in the corner of its card instead of over the LEDs.
 - The sparkle halo is a ring around the screen in the preview, no longer drawn over it.
 - New background, the same as Focus Core: a wash of colour from the top (the colours of the
-  screen while syncing, violet otherwise) fading into black, under a halftone of round dots.
+  screen while syncing, violet otherwise) fading into black, under a halftone of small four-pointed sparkles over the top third.
 - Pages start right after the menu: no more empty band on wide windows. *Sync* uses the whole
   width; the other pages keep a readable width.
 
