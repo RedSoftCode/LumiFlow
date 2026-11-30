@@ -432,7 +432,7 @@ function renderControls() {
   setRange("brightness", S.brightness, (v) => Math.round(v) + "%");
   setRange("saturation", S.saturation, (v) => Math.round(v * 100) + "%");
   setRange("depth", S.depth, (v) => Math.round(v * 100) + "%");
-  for (const id of ["autostart", "off_on_exit", "single"]) {
+  for (const id of ["login", "autostart", "off_on_exit", "single"]) {
     $(id).classList.toggle("on", !!S[id]);
     $(id).setAttribute("aria-checked", !!S[id]);
   }
@@ -541,6 +541,7 @@ function renderStatus() {
   $("pill-text").textContent = text;
   $("power-label").textContent = label;
   $("power").classList.toggle("on", st.v === "running" && mode === "sync");
+  $("screen-row").hidden = !snap.screen_saved;
   // the Gemini-style bar at the bottom of the Sync page: same state, plus the layout in short
   $("sbar-btn").classList.toggle("on", st.v === "running" && mode === "sync");
   $("sbar-btn").setAttribute("aria-label", label || text);
@@ -629,7 +630,8 @@ function bind() {
   $("test-rainbow").onclick = () => toggleMode("rainbow");
   $("test-edges").onclick = () => toggleMode("edges");
   for (const id of ["brightness", "saturation", "depth"]) $(id).oninput = (e) => set(id, parseFloat(e.target.value));
-  for (const id of ["autostart", "off_on_exit", "single"]) $(id).onclick = () => set(id, !S[id]);
+  for (const id of ["login", "autostart", "off_on_exit", "single"]) $(id).onclick = () => set(id, !S[id]);
+  $("forget-screen").onclick = async () => { if (TAURI) await TAURI("forget_screen"); toast(t("screen_forgot")); };
   $("ip").oninput = (e) => set("ip", e.target.value.trim());
   $("bridge").oninput = (e) => set("bridge", e.target.value.trim());
   $("lamp-install").onclick = lampInstall;

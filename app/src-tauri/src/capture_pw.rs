@@ -22,6 +22,18 @@ use pipewire as pw;
 use pw::spa;
 use pw::spa::param::video::{VideoFormat, VideoInfoRaw};
 
+/// Where the portal's restore token is kept: with it, the screen chosen once is shared again
+/// without asking (until the user picks another one or the desktop forgets it).
+static TOKEN_FILE: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+
+pub fn set_token_file(path: std::path::PathBuf) {
+    let _ = TOKEN_FILE.set(path);
+}
+
+pub fn token_file() -> Option<&'static std::path::PathBuf> {
+    TOKEN_FILE.get()
+}
+
 /// Error returned when the user closes the portal's screen choice.
 pub const CANCELLED: &str = "screen sharing was cancelled";
 
@@ -53,14 +65,20 @@ fn portal() -> Result<(u32, std::os::fd::OwnedFd), String> {
     pollster::block_on(async {
         let proxy = Screencast::new().await.map_err(|e| e.to_string())?;
         let session = proxy.create_session().await.map_err(|e| e.to_string())?;
+        // the screen chosen last time, if the desktop gave us a token for it
+        let saved = TOKEN_FILE
+            .get()
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .map(|t| t.trim().to_string())
+            .filter(|t| !t.is_empty());
         proxy
             .select_sources(
                 &session,
                 CursorMode::Hidden,
                 SourceType::Monitor.into(),
                 false,
-                None,
-                PersistMode::DoNot,
+                saved.as_deref(),
+                PersistMode::ExplicitlyRevoked,
             )
             .await
             .map_err(|e| e.to_string())?;
@@ -77,6 +95,13 @@ fn portal() -> Result<(u32, std::os::fd::OwnedFd), String> {
                     msg
                 }
             })?;
+        // a token is single-use: keep the new one for next time
+        if let (Some(path), Some(token)) = (TOKEN_FILE.get(), streams.restore_token()) {
+            if let Some(dir) = path.parent() {
+                let _ = std::fs::create_dir_all(dir);
+            }
+            let _ = std::fs::write(path, token);
+        }
         let node = streams
             .streams()
             .first()

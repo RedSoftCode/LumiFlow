@@ -12,7 +12,7 @@ pub fn to_json(s: &Settings) -> Value {
         "reverse": s.reverse, "rotate": s.rotate, "fps": s.fps, "smooth": s.smooth,
         "attack": s.attack, "saturation": s.saturation, "gain": s.gain, "brightness": s.brightness,
         "black": s.black, "gamma": s.gamma, "warmth": s.warmth,
-        "single": s.single, "off_on_exit": s.off_on_exit, "autostart": s.autostart,
+        "single": s.single, "off_on_exit": s.off_on_exit, "autostart": s.autostart, "login": s.login,
         "preset": s.preset, "lang": s.lang, "close_action": s.close_action,
     })
 }
@@ -51,6 +51,7 @@ pub fn apply_json(s: &mut Settings, v: &Value) {
     boolean(v, "single", &mut s.single);
     boolean(v, "off_on_exit", &mut s.off_on_exit);
     boolean(v, "autostart", &mut s.autostart);
+    boolean(v, "login", &mut s.login);
     for (key, field) in [
         ("fps", &mut s.fps),
         ("smooth", &mut s.smooth),

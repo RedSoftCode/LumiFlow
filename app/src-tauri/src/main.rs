@@ -6,6 +6,7 @@ mod capture;
 #[cfg(all(target_os = "linux", feature = "pw-direct"))]
 mod capture_pw;
 mod config;
+mod desktop;
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -118,6 +119,7 @@ fn show_main(app: &AppHandle) {
         };
         match WebviewWindowBuilder::from_config(&app, &cfg).and_then(|b| b.build()) {
             Ok(w) => {
+                let _ = w.show(); // the window is declared hidden (see `--hidden` in `main`)
                 let _ = w.set_focus();
             }
             Err(e) => eprintln!("lumiflow: cannot open the window: {e}"),
@@ -180,15 +182,21 @@ fn get_state(state: State<'_, AppState>) -> Value {
         "settings": config::to_json(&state.settings.lock().unwrap()),
         "presets": presets, "drivers": drivers, "version": env!("CARGO_PKG_VERSION"), "backend": backend,
         "ask_close": state.ask_close.load(Ordering::SeqCst), "tray": true,
+        "screen_saved": screen_saved(),
     })
 }
 
 #[tauri::command]
 fn save_settings(app: AppHandle, state: State<'_, AppState>, settings: Value) {
     let mut s = state.settings.lock().unwrap();
+    let login = s.login;
     config::apply_json(&mut s, &settings);
     config::save(&state.config_path, &s);
+    let login = (login != s.login).then_some(s.login);
     drop(s);
+    if let Some(on) = login {
+        desktop::set_login(&app, on);
+    }
     refresh_tray(&app);
 }
 
@@ -203,6 +211,31 @@ fn stop(app: AppHandle, state: State<'_, AppState>) {
     *state.last_error.lock().unwrap() = None;
     stop_engine(&state);
     refresh_tray(&app);
+}
+
+/// A screen is remembered: the sync starts without asking which one to share.
+fn screen_saved() -> bool {
+    #[cfg(all(target_os = "linux", feature = "pw-direct"))]
+    {
+        capture_pw::token_file().is_some_and(|p| p.exists())
+    }
+    #[cfg(not(all(target_os = "linux", feature = "pw-direct")))]
+    {
+        false
+    }
+}
+
+/// "Change screen": forget the remembered screen; a running sync restarts and asks again.
+#[tauri::command]
+fn forget_screen(app: AppHandle, state: State<'_, AppState>) {
+    #[cfg(all(target_os = "linux", feature = "pw-direct"))]
+    if let Some(p) = capture_pw::token_file() {
+        let _ = std::fs::remove_file(p);
+    }
+    let running = state.engine.lock().unwrap().as_ref().is_some_and(|e| e.is_running());
+    if running {
+        std::thread::spawn(move || start_engine(&app, Mode::Sync));
+    }
 }
 
 /// The answer of the "hide or quit?" dialog.
@@ -476,6 +509,7 @@ fn main() {
             start,
             stop,
             window_action,
+            forget_screen,
             quit_app,
             lamp_scan,
             lamp_set,
@@ -493,6 +527,9 @@ fn main() {
             let settings = config::load(&config_path);
             let fr = is_french(&settings);
             let autostart = settings.autostart && !settings.ip.is_empty();
+            let login = settings.login;
+            #[cfg(all(target_os = "linux", feature = "pw-direct"))]
+            capture_pw::set_token_file(dir.join("screen-token"));
             app.manage(AppState {
                 settings: Mutex::new(settings),
                 engine: Mutex::new(None),
@@ -582,6 +619,20 @@ fn main() {
                 tray = tray.icon(icon.clone());
             }
             tray.build(app)?;
+
+            // Applications menu (AppImage), and the login entry kept pointing at this copy
+            desktop::install_menu_entry(app.handle());
+            if login {
+                desktop::set_login(app.handle(), true);
+            }
+            // The window is declared hidden so that a start at login shows nothing: open it
+            // unless started that way (then close it for real, as "hide to the tray" does).
+            if desktop::hidden_start() {
+                close_to_tray(app.handle());
+            } else if let Some(w) = app.get_webview_window("main") {
+                let _ = w.show();
+                let _ = w.set_focus();
+            }
 
             if autostart {
                 start_engine(app.handle(), Mode::Sync);

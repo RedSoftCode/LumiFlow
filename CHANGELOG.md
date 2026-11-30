@@ -3,6 +3,16 @@
 The desktop app and the board firmware have their own versions. Firmware history:
 [`firmware/CHANGELOG.md`](firmware/CHANGELOG.md).
 
+## 1.0.1
+
+- **Lumiflow in the applications menu.** Run from the AppImage, Lumiflow adds itself to the menu
+  (Utilities) with its icon at the first start, and fixes the entry if the file was moved.
+- **Open Lumiflow when the computer starts** (*Settings*): it opens straight into the tray, with
+  no window. With *Start syncing when Lumiflow opens* on too, the Ambilight lights up on its own
+  at login. Linux: an entry in `~/.config/autostart`; Windows: the usual *Run* registry key.
+- **The screen to share is remembered** (Linux, Wayland): the desktop asks once, then the sync
+  starts without asking. *Sync* shows "Screen remembered · Change screen" to pick another one.
+
 ## 1.0.0
 
 - **New look, inspired by Google's Luminous / Material 3 Expressive design.**

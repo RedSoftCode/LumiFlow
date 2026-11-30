@@ -355,3 +355,8 @@ body.idle .sbar-glow{opacity:.1}body.idle .sbar-spark{opacity:.15}
 .sbar-btn .i-stop{display:none}.sbar-btn.on .i-stop{display:block}.sbar-btn.on .i-play{display:none}
 
 @media (max-width:780px){.app{grid-template-columns:64px 1fr;gap:12px;padding:12px}#sbar-sub{display:none}}
+
+/* 1.0.1: "Screen remembered · Change screen" under the power button */
+.screen-row{margin-top:6px;color:var(--faint);font-size:12.5px;text-align:center}
+.inline-link{color:#c9c0ff;font-size:12.5px;padding:2px 2px;border-radius:6px}
+.inline-link:hover{color:#fff;text-decoration:underline}
