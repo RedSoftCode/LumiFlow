@@ -27,32 +27,40 @@
         <div class="pill" id="pill"><i class="dot"></i><span id="pill-text"></span></div>
       </header>
 
-      <div class="glass stage">
-        <svg class="preview" id="pv-main" viewBox="0 0 1000 620" preserveAspectRatio="xMidYMid meet"></svg>
-        <button class="power" id="power" aria-label="Start / Stop">
-          <svg viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg>
-        </button>
-        <div class="power-label" id="power-label"></div>
-        <p class="screen-row" id="screen-row" hidden><span data-i="screen_saved"></span> · <button class="inline-link" id="forget-screen" data-i="screen_change"></button></p>
-      </div>
-
-      <h2 class="sec" data-i="mode"></h2>
-      <div class="tiles three" id="presets"></div>
-
-      <div class="tiles two">
-        <div class="glass tile slider-tile">
-          <div class="row"><span data-i="brightness"></span><output id="o-brightness"></output></div>
-          <input type="range" id="brightness" min="1" max="100" step="1">
+      <div class="sync-grid">
+        <div class="glass stage hero">
+          <span class="stage-label" data-i="live_preview"></span>
+          <svg class="preview" id="pv-main" viewBox="0 0 1000 620" preserveAspectRatio="xMidYMid meet"></svg>
         </div>
-        <div class="glass tile slider-tile">
-          <div class="row"><span data-i="colorful"></span><output id="o-saturation"></output></div>
-          <input type="range" id="saturation" min="0.5" max="2.5" step="0.05">
-        </div>
+        <aside class="sync-side">
+          <div class="glass power-card">
+            <button class="power" id="power" aria-label="Start / Stop">
+              <svg viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg>
+            </button>
+            <div class="power-label" id="power-label"></div>
+            <p class="screen-row" id="screen-row" hidden><span data-i="screen_saved"></span> · <button class="inline-link" id="forget-screen" data-i="screen_change"></button></p>
+          </div>
+          <div class="glass ctl-card">
+            <div class="ctl">
+              <div class="row"><span data-i="brightness"></span><output id="o-brightness"></output></div>
+              <input type="range" id="brightness" min="1" max="100" step="1">
+            </div>
+            <div class="ctl">
+              <div class="row"><span data-i="colorful"></span><output id="o-saturation"></output></div>
+              <input type="range" id="saturation" min="0.5" max="2.5" step="0.05">
+            </div>
+            <div class="ctl">
+              <div class="row"><span data-i="mode"></span></div>
+              <div class="mode-pills" id="presets"></div>
+            </div>
+          </div>
+        </aside>
       </div>
 
       <div class="sbar" id="sbar">
         <i class="sbar-glow" aria-hidden="true"></i><i class="sbar-spark spark fine" aria-hidden="true"></i><i class="sbar-line" aria-hidden="true"></i>
         <span class="sbar-txt"><span id="sbar-main"></span><span id="sbar-sub"></span></span>
+        <button class="sbar-lay" id="sbar-lay" data-i="layout_btn"></button>
         <button class="sbar-btn" id="sbar-btn" aria-label="Start / Stop">
           <svg viewBox="0 0 24 24"><path class="i-play" d="M8 5.5v13l10.5-6.5z"/><rect class="i-stop" x="6.5" y="6.5" width="11" height="11" rx="2"/></svg>
         </button>

@@ -3,6 +3,15 @@
 The desktop app and the board firmware have their own versions. Firmware history:
 [`firmware/CHANGELOG.md`](firmware/CHANGELOG.md).
 
+## 1.0.2
+
+- *Sync* laid out as in the 1.0 design: the live preview on the left, the power button and the
+  controls (brightness, colour intensity, mode as pills) in a column on the right, and the bar
+  pinned at the bottom of the window with a *Layout* button.
+- The glow of the window takes the hue of each side of the screen at full brightness: the plain
+  averages of the screen were too dark and grey to show.
+- Pages use the width of the window instead of a narrow centred column.
+
 ## 1.0.1
 
 - **Lumiflow in the applications menu.** Run from the AppImage, Lumiflow adds itself to the menu
