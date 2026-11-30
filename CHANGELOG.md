@@ -3,6 +3,22 @@
 The desktop app and the board firmware have their own versions. Firmware history:
 [`firmware/CHANGELOG.md`](firmware/CHANGELOG.md).
 
+## 1.0.0
+
+- **New look, inspired by Google's Luminous / Material 3 Expressive design.**
+  - A dark background with a faint dot grid and a few stars. At the top, a soft glow in the
+    colours of your screen with a fine sparkle texture: Lumiflow itself becomes a small Ambilight.
+  - Solid panels whose thin edge lights up along the bottom; the menu floats on the left.
+  - Violet accent; choices are outlined pills; the power button becomes a glowing disc when the
+    sync runs.
+  - A sparkle halo in the screen's colours behind the live preview.
+  - New bar at the bottom of *Sync*, in the style of Gemini's input bar: light rising from its
+    lower edge, the sync state and the layout in short, and a round button to start or stop.
+- Still light: the background is fixed, only its colours follow the screen (a few times a
+  second), with no live blur.
+- Uses the Google Sans Flex font when it is installed on the computer, otherwise Inter / the
+  system font.
+
 ## 0.6.2
 
 - **Updates from inside Lumiflow.** At start and every 6 hours Lumiflow asks GitHub whether a

@@ -14,16 +14,30 @@ body{background:var(--bg);color:var(--fg);font:15px/1.45 "Inter","Segoe UI",syst
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 input{font:inherit;color:inherit}
 
-/* ---------- live background ----------
-   Soft gradients rather than blur filters: they look the same and cost almost nothing to repaint
-   (blurred layers were redrawn several times a second and made the window lag). */
-.bg{position:fixed;inset:0;overflow:hidden;z-index:0}
-.blob{position:absolute;width:80vmax;height:80vmax;border-radius:50%;opacity:.55;transition:opacity .6s}
-.b-top{left:50%;top:-52vmax;transform:translateX(-50%);background:radial-gradient(closest-side,var(--ct),transparent)}
-.b-bottom{left:50%;bottom:-52vmax;transform:translateX(-50%);background:radial-gradient(closest-side,var(--cb),transparent)}
-.b-left{left:-54vmax;top:50%;transform:translateY(-50%);background:radial-gradient(closest-side,var(--cl),transparent)}
-.b-right{right:-54vmax;top:50%;transform:translateY(-50%);background:radial-gradient(closest-side,var(--cr),transparent)}
-body.idle .blob{opacity:.28}
+/* ---------- live background (1.0, Luminous) ----------
+   Fixed layers: a faint dot grid, a few stars, and at the top a soft glow in the screen's colours
+   with a fine sparkle texture over it. Only the colours change, a few times a second. */
+.bg{position:fixed;inset:0;overflow:hidden;z-index:0;background:#07080d}
+.bg i{position:absolute;display:block}
+.g-grid{inset:0;background:radial-gradient(circle,rgba(255,255,255,.07) .9px,transparent 1.3px) 0 0/22px 22px}
+.g-stars{inset:0;opacity:.5;background:radial-gradient(circle,rgba(255,255,255,.55) .7px,transparent 1.2px) 0 0/97px 89px,
+  radial-gradient(circle,rgba(190,210,255,.35) .6px,transparent 1.1px) 31px 47px/61px 73px}
+.g-glow{left:0;right:0;top:-160px;height:420px;opacity:.22;transition:opacity .6s;
+  background:radial-gradient(ellipse 30% 55% at 25% 40%,var(--cl),transparent 70%),radial-gradient(ellipse 35% 60% at 50% 35%,var(--ct),transparent 70%),
+  radial-gradient(ellipse 30% 55% at 75% 40%,var(--cr),transparent 70%)}
+.g-spark{--fade:radial-gradient(ellipse 45% 100% at 50% 0%,rgba(0,0,0,.9),transparent 70%);left:0;right:0;top:0;height:200px;opacity:.3;
+  transition:opacity .6s;background:linear-gradient(90deg,var(--cl),var(--ct) 50%,var(--cr))}
+body.idle .g-glow{opacity:.1}body.idle .g-spark{opacity:.14}
+/* Sparkle texture: the gap left between four touching circles is a small four-pointed star,
+   trimmed by a second circle, then faded by --fade. Pure CSS, no image. */
+.spark{-webkit-mask-image:radial-gradient(circle,transparent 3.4px,#000 3.6px),radial-gradient(circle,#000 2.4px,transparent 2.8px),var(--fade);
+  -webkit-mask-size:7px 7px,7px 7px,100% 100%;-webkit-mask-position:0 0,3.5px 3.5px,0 0;-webkit-mask-composite:source-in,source-in;
+  mask-image:radial-gradient(circle,transparent 3.4px,#000 3.6px),radial-gradient(circle,#000 2.4px,transparent 2.8px),var(--fade);
+  mask-size:7px 7px,7px 7px,100% 100%;mask-position:0 0,3.5px 3.5px,0 0;mask-composite:intersect,intersect}
+.spark.fine{-webkit-mask-image:radial-gradient(circle,transparent 2.9px,#000 3.1px),radial-gradient(circle,#000 2.1px,transparent 2.5px),var(--fade);
+  -webkit-mask-size:6px 6px,6px 6px,100% 100%;-webkit-mask-position:0 0,3px 3px,0 0;
+  mask-image:radial-gradient(circle,transparent 2.9px,#000 3.1px),radial-gradient(circle,#000 2.1px,transparent 2.5px),var(--fade);
+  mask-size:6px 6px,6px 6px,100% 100%;mask-position:0 0,3px 3px,0 0}
 
 /* ---------- layout ---------- */
 .app{position:relative;z-index:1;display:grid;grid-template-columns:210px 1fr;height:100vh}
@@ -256,3 +270,88 @@ input::placeholder{color:var(--faint);opacity:.55;font-style:italic}
 #upd-actions{margin:2px 0 14px}
 .upd-notes{white-space:pre-wrap;font:12.5px/1.5 ui-monospace,monospace;color:var(--faint);max-height:260px;overflow:auto;
   padding:12px 14px;margin:0 0 14px;border-radius:12px;background:rgba(0,0,0,.25);border:1px solid var(--line)}
+
+/* =====================================================================
+   Lumiflow 1.0 — Luminous look (Material 3 Expressive inspired).
+   Solid tonal panels whose thin edge lights up along the bottom, pill controls,
+   violet accent, glowing round buttons, Gemini-style bar at the bottom of Sync.
+   ===================================================================== */
+:root{--acc:#8f80ff;--acc2:#7c6cf0;--r:26px;--glass-hi:rgba(255,255,255,.07)}
+body{font-family:"Google Sans Flex","Google Sans","Inter","Segoe UI",system-ui,-apple-system,sans-serif}
+h1{font-weight:600}
+.glass{border:1px solid transparent;border-radius:var(--r);box-shadow:0 14px 40px rgba(0,0,0,.35);
+  background:linear-gradient(#16171f,#121219) padding-box,
+    linear-gradient(90deg,transparent 12%,rgba(120,170,255,.7) 45%,rgba(170,120,255,.65) 70%,transparent 92%) bottom/100% 45% no-repeat border-box,
+    linear-gradient(rgba(255,255,255,.085),rgba(255,255,255,.085)) border-box}
+button.tile:hover{background:linear-gradient(#1b1c26,#16161f) padding-box,
+    linear-gradient(90deg,transparent 12%,rgba(120,170,255,.7) 45%,rgba(170,120,255,.65) 70%,transparent 92%) bottom/100% 45% no-repeat border-box,
+    linear-gradient(rgba(255,255,255,.12),rgba(255,255,255,.12)) border-box}
+.tile.sel{box-shadow:0 0 0 1.5px rgba(170,155,255,.75),0 0 26px rgba(124,108,240,.28)}
+.tile.sel::after{background:#b9aeff;box-shadow:0 0 10px #8f80ff}
+.cfg-link:hover{border-color:transparent}
+
+/* layout: a floating menu */
+.app{grid-template-columns:220px 1fr;gap:24px;padding:24px;box-sizing:border-box}
+.nav{border-radius:28px;padding:22px 12px 18px;border-right:1px solid transparent}
+.logo{box-shadow:0 0 18px rgba(141,123,255,.55)}
+main{padding:6px 10px 30px}
+#nav button{border-radius:16px}
+#nav button.on{background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(160,190,255,.25),0 0 22px rgba(120,140,255,.16)}
+.pill{background:#16171f;border-color:rgba(255,255,255,.09)}
+
+/* Sync stage: a sparkle halo in the screen's colours behind the preview */
+#page-sync .stage{overflow:hidden}
+#page-sync .stage::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.3;transition:opacity .6s;
+  --fade:radial-gradient(ellipse 42% 44% at 50% 40%,#000 45%,transparent 100%);
+  background:radial-gradient(ellipse 30% 45% at 18% 42%,var(--cl),transparent),radial-gradient(ellipse 45% 30% at 50% 8%,var(--ct),transparent),
+    radial-gradient(ellipse 30% 45% at 82% 42%,var(--cr),transparent),radial-gradient(ellipse 45% 30% at 50% 78%,var(--cb),transparent);
+  -webkit-mask-image:radial-gradient(circle,transparent 3.4px,#000 3.6px),radial-gradient(circle,#000 2.4px,transparent 2.8px),var(--fade);
+  -webkit-mask-size:7px 7px,7px 7px,100% 100%;-webkit-mask-position:0 0,3.5px 3.5px,0 0;-webkit-mask-composite:source-in,source-in;
+  mask-image:radial-gradient(circle,transparent 3.4px,#000 3.6px),radial-gradient(circle,#000 2.4px,transparent 2.8px),var(--fade);
+  mask-size:7px 7px,7px 7px,100% 100%;mask-position:0 0,3.5px 3.5px,0 0;mask-composite:intersect,intersect}
+body.idle #page-sync .stage::before{opacity:.12}
+#page-sync .stage>*{position:relative}
+
+/* power: a glowing violet disc when on */
+.power{width:88px;height:88px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14);box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.power.on{border-color:transparent;box-shadow:none;background:radial-gradient(circle,#7c6cf0 0 48%,rgba(124,108,240,.45) 62%,transparent 72%)}
+
+/* controls: pills with an outline, violet when chosen */
+.segc{background:none;border:0;padding:0;gap:8px;border-radius:0}
+.segc button{border:1px solid rgba(255,255,255,.16);border-radius:99px;padding:7px 16px}
+.segc button:hover{border-color:rgba(255,255,255,.3);color:var(--fg)}
+.segc button.on{border-color:rgba(160,145,255,.6);color:#d4ccff;background:rgba(140,120,255,.12)}
+.btn{border-radius:99px;background:none;border:1px solid rgba(255,255,255,.18)}
+.btn:hover{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.3)}
+.btn.on{background:rgba(124,108,240,.26);border-color:rgba(170,155,255,.5);color:#fff;box-shadow:0 0 18px rgba(124,108,240,.25)}
+.switch.on{background:#7c6cf0;box-shadow:0 0 14px rgba(124,108,240,.45)}
+input[type=range]{height:8px;background:linear-gradient(90deg,#6f5fe6,#a497ff) 0/var(--p,50%) 100% no-repeat,rgba(255,255,255,.12)}
+input[type=range]::-webkit-slider-thumb{width:22px;height:22px;box-shadow:0 0 0 5px rgba(124,108,240,.22),0 3px 10px rgba(0,0,0,.45)}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;box-shadow:0 0 0 5px rgba(124,108,240,.22),0 3px 10px rgba(0,0,0,.45)}
+.corners button.on,.cfg-ic,.tile .ic{box-shadow:0 0 14px rgba(124,108,240,.35)}
+.cfg-ic,.corners button.on{background:radial-gradient(circle at 50% 35%,#a497ff,#6f5fe6)}
+.back{border-radius:99px}
+input[type=text],input[type=password],input.num,select,.stepper{border-radius:14px;background-color:rgba(255,255,255,.05)}
+select{background-color:#1a1b24}
+
+/* Gemini-style bar at the bottom of Sync: light rising from the lower edge */
+.sbar{position:relative;display:flex;align-items:center;gap:16px;height:64px;margin-top:16px;padding:0 8px 0 26px;border-radius:99px;overflow:hidden;
+  background:linear-gradient(180deg,#1b1a26,#15141d);box-shadow:0 12px 40px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.06)}
+.sbar i{position:absolute;display:block;pointer-events:none}
+.sbar-glow{inset:0;opacity:.32;transition:opacity .6s;background:linear-gradient(90deg,var(--cl),var(--ct) 45%,var(--cr));
+  -webkit-mask-image:linear-gradient(0deg,#000,rgba(0,0,0,.3) 30%,transparent 75%);mask-image:linear-gradient(0deg,#000,rgba(0,0,0,.3) 30%,transparent 75%)}
+.sbar-spark{--fade:radial-gradient(ellipse 55% 100% at 45% 100%,#000,rgba(0,0,0,.55) 35%,rgba(0,0,0,.15) 65%,transparent 90%);
+  left:0;right:0;bottom:0;height:34px;opacity:.42;transition:opacity .6s;background:linear-gradient(90deg,var(--cl),var(--ct) 45%,var(--cr))}
+.sbar-line{left:12%;right:12%;bottom:0;height:1px;opacity:.6;background:linear-gradient(90deg,transparent,var(--ct),var(--cr),transparent)}
+body.idle .sbar-glow{opacity:.1}body.idle .sbar-spark{opacity:.15}
+.sbar-txt{position:relative;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
+#sbar-sub{color:var(--mut);font-size:13.5px}
+.sbar-btn{position:relative;flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;
+  background:radial-gradient(circle at 50% 35%,#a497ff,#6f5fe6);box-shadow:0 0 22px rgba(124,108,240,.45),0 0 0 6px rgba(124,108,240,.1);
+  transition:transform .15s,box-shadow .3s}
+.sbar-btn:hover{transform:scale(1.06)}.sbar-btn:active{transform:scale(.96)}
+.sbar-btn svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2;stroke-linejoin:round}
+.sbar-btn .i-play{fill:#fff;stroke:none}
+.sbar-btn .i-stop{display:none}.sbar-btn.on .i-stop{display:block}.sbar-btn.on .i-play{display:none}
+
+@media (max-width:780px){.app{grid-template-columns:64px 1fr;gap:12px;padding:12px}#sbar-sub{display:none}}
