@@ -403,3 +403,19 @@ body.idle #page-sync .stage::before{opacity:.14}
 #page-sync .stage>.stage-label{position:absolute}
 /* the sparkle halo is a ring around the screen, never over it */
 #page-sync .stage::before{--fade:radial-gradient(ellipse 46% 47% at 50% 50%,transparent 52%,#000 64%,rgba(0,0,0,.6) 76%,transparent 96%)}
+
+/* 1.0.3: the same background as Focus Core — a wash of colour from the top (here the colours of
+   the screen) fading into black, under a halftone of round dots that fades out halfway down.
+   Violet while nothing is synced. */
+.bg{background:#060609}
+.g-glow{left:0;right:0;top:0;height:75vh;opacity:.42;transition:opacity .6s;
+  background:linear-gradient(90deg,var(--gl,#7c4dff),var(--gt,#c24dff) 50%,var(--gr,#ff5c9d));
+  -webkit-mask-image:linear-gradient(180deg,#000,rgba(0,0,0,.45) 35%,transparent);mask-image:linear-gradient(180deg,#000,rgba(0,0,0,.45) 35%,transparent)}
+.g-dots{left:0;right:0;top:0;height:62vh;opacity:.55;transition:opacity .6s;
+  background:linear-gradient(90deg,var(--gl,#a07bff),var(--gt,#e07bff) 50%,var(--gr,#ff8ab8));
+  -webkit-mask-image:radial-gradient(circle,#000 1.25px,transparent 1.75px),linear-gradient(180deg,#000,rgba(0,0,0,.35) 45%,transparent);
+  -webkit-mask-size:7px 7px,100% 100%;-webkit-mask-composite:source-in;
+  mask-image:radial-gradient(circle,#000 1.25px,transparent 1.75px),linear-gradient(180deg,#000,rgba(0,0,0,.35) 45%,transparent);
+  mask-size:7px 7px,100% 100%;mask-composite:intersect}
+body:not(.idle){--gl:var(--cl);--gt:var(--ct);--gr:var(--cr)}
+body.idle .g-glow{opacity:.3}body.idle .g-dots{opacity:.4}
