@@ -541,6 +541,12 @@ function renderStatus() {
   $("pill-text").textContent = text;
   $("power-label").textContent = label;
   $("power").classList.toggle("on", st.v === "running" && mode === "sync");
+  // the Gemini-style bar at the bottom of the Sync page: same state, plus the layout in short
+  $("sbar-btn").classList.toggle("on", st.v === "running" && mode === "sync");
+  $("sbar-btn").setAttribute("aria-label", label || text);
+  $("sbar-main").textContent = text;
+  const lay = $("sum-layout").textContent;
+  $("sbar-sub").textContent = lay ? " · " + lay : "";
   const warn = st.code === "net_warning" ? st.msg : "";
   if (warn && warn !== lastWarn) toast(t("e_net") + ": " + warn);
   lastWarn = warn;
@@ -619,6 +625,7 @@ async function toggleMode(mode) {
 
 function bind() {
   $("power").onclick = () => toggleMode("sync");
+  $("sbar-btn").onclick = () => toggleMode("sync");
   $("test-rainbow").onclick = () => toggleMode("rainbow");
   $("test-edges").onclick = () => toggleMode("edges");
   for (const id of ["brightness", "saturation", "depth"]) $(id).oninput = (e) => set(id, parseFloat(e.target.value));
