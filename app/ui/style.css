@@ -523,3 +523,8 @@ body.idle .sbar-glow{opacity:.15}body.idle .sbar-spark{opacity:.1}body.idle .sba
 #page-sync .stage>*{z-index:1}
 .halo .led{opacity:.8}
 .halo .led{opacity:.62}
+
+/* 1.1.1: the halo is not cut by the edges of the drawing (WebKitGTK clips filters to the SVG's
+   box: the main preview gets room around the screen), and dark parts of the screen add no dark
+   patches to the light (see paintPreview) */
+.stage.hero .preview{max-width:980px}
