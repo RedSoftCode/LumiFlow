@@ -3,6 +3,13 @@
 The desktop app and the board firmware have their own versions. Firmware history:
 [`firmware/CHANGELOG.md`](firmware/CHANGELOG.md).
 
+## 1.1.2
+
+- Narrow windows: *Sync* keeps the preview and the controls side by side, the menu shrinks to its
+  icons, instead of stacking the cards over the preview.
+- The soft light and the sparkles around the preview stay centred on the screen and keep its size
+  while the window is resized (they drifted off it).
+
 ## 1.1.1
 
 - *Sync* preview: the halo is no longer cut off in straight lines (the drawing now leaves room

@@ -528,3 +528,35 @@ body.idle .sbar-glow{opacity:.15}body.idle .sbar-spark{opacity:.1}body.idle .sba
    box: the main preview gets room around the screen), and dark parts of the screen add no dark
    patches to the light (see paintPreview) */
 .stage.hero .preview{max-width:980px}
+
+/* 1.1.2: narrow windows (down to the 860 px minimum) keep the Sync layout side by side: the menu
+   shrinks to its icons and the controls column narrows, instead of stacking the cards over the
+   preview */
+@media (max-width:1100px){
+  .app{grid-template-columns:72px 1fr}
+  .brand b,#nav span,.nav-foot{display:none}.brand{justify-content:center;padding:0}
+  .nav{padding:22px 8px 18px}
+  #nav button{justify-content:center;padding:12px 0}
+  #page-sync:not([hidden]){height:calc(100vh - 84px)}
+  .sync-grid{grid-template-columns:minmax(0,1fr) 260px}
+  .stage.hero{min-height:0}
+  #sbar-sub{display:none}
+}
+
+/* The wide glow and the sparkles are drawn on a box with exactly the drawing's proportions, so they
+   stay centred on the screen and keep its size whatever the window's size (they were sized from
+   the card and drifted off the screen while resizing). */
+.stage.hero{container-type:size}
+#page-sync .stage::before,#page-sync .stage::after{content:none}
+.pv-wrap{position:relative;width:min(100cqw - 40px,(100cqh - 40px) * 1.3725);aspect-ratio:1400/1020}
+.pv-wrap .preview{position:relative;z-index:1;width:100%;height:100%;max-width:none;max-height:none;display:block}
+.pv-wrap::before,.pv-wrap::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:0;transition:opacity .6s;
+  background:conic-gradient(from 0deg at 50% 50%,var(--gt,#8f6bff),var(--gr,#3b7bff) 25%,var(--gb,#6f5fe6) 50%,var(--gl,#ff6bb0) 75%,var(--gt,#8f6bff))}
+.pv-wrap::after{opacity:.22;
+  -webkit-mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 55%,transparent 100%);mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 55%,transparent 100%)}
+.pv-wrap::before{opacity:.28;
+  -webkit-mask-image:radial-gradient(circle,transparent 2.9px,#000 3.1px),radial-gradient(circle,#000 2.1px,transparent 2.5px),radial-gradient(ellipse 46% 44% at 50% 50%,rgba(0,0,0,.9) 60%,transparent 100%);
+  -webkit-mask-size:6px 6px,6px 6px,100% 100%;-webkit-mask-position:0 0,3px 3px,0 0;-webkit-mask-composite:source-in,source-in;
+  mask-image:radial-gradient(circle,transparent 2.9px,#000 3.1px),radial-gradient(circle,#000 2.1px,transparent 2.5px),radial-gradient(ellipse 46% 44% at 50% 50%,rgba(0,0,0,.9) 60%,transparent 100%);
+  mask-size:6px 6px,6px 6px,100% 100%;mask-position:0 0,3px 3px,0 0;mask-composite:intersect,intersect}
+body.idle .pv-wrap::before,body.idle .pv-wrap::after{opacity:.08}
