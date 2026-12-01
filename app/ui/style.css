@@ -560,3 +560,9 @@ body.idle .sbar-glow{opacity:.15}body.idle .sbar-spark{opacity:.1}body.idle .sba
   mask-image:radial-gradient(circle,transparent 2.9px,#000 3.1px),radial-gradient(circle,#000 2.1px,transparent 2.5px),radial-gradient(ellipse 46% 44% at 50% 50%,rgba(0,0,0,.9) 60%,transparent 100%);
   mask-size:6px 6px,6px 6px,100% 100%;mask-position:0 0,3px 3px,0 0;mask-composite:intersect,intersect}
 body.idle .pv-wrap::before,body.idle .pv-wrap::after{opacity:.08}
+
+/* 1.1.3: the soft halo of the main preview (see ensurePreview), and quieter layers around it */
+.halo-d{position:absolute;inset:0;z-index:0;pointer-events:none}
+.halo-d i{position:absolute;display:block;transition:opacity .3s}
+.pv-wrap::after{opacity:.1;-webkit-mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 30%,transparent 100%);mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 30%,transparent 100%)}
+.pv-wrap::before{opacity:.14}

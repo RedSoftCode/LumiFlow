@@ -365,6 +365,17 @@ function ensurePreview(id, counts) {
   // 1.1: the light leaves the screen's edges and spreads outwards, all the way round (the
   // patches of neighbouring sides meet in the corners once blurred)
   const glow = el("g", {filter: `url(#${id}-blur)`, class: "halo"}, svg);
+  // In the main preview the halo is made of soft HTML ellipses (radial gradients) behind the
+  // drawing instead of blurred SVG shapes: WebKitGTK blurs large SVG shapes unevenly and left
+  // square-edged patches. Gradients are soft by construction, and cheap to recolour.
+  const wrap = svg.parentElement && svg.parentElement.classList.contains("pv-wrap") ? svg.parentElement : null;
+  let soft = null;
+  if (wrap) {
+    wrap.querySelectorAll(".halo-d").forEach((n) => n.remove());
+    soft = document.createElement("div");
+    soft.className = "halo-d";
+    wrap.insertBefore(soft, svg);
+  }
   el("rect", {x: 70, y: 70, width: 860, height: 480, rx: 16, class: "screen", style: `fill:url(#${id}-scr)`}, svg);
   const label = el("text", {x: 500, y: 330, class: "scr-label"}, svg);
   label.textContent = "LUMIFLOW";
@@ -388,7 +399,18 @@ function ensurePreview(id, counts) {
       if (side === 2) { x -= IN; w += OUT + IN; y -= ext; h += 2 * ext; }
       if (side === 1) { y -= OUT; h += OUT + IN; x -= ext; w += 2 * ext; }
       if (side === 3) { y -= IN; h += OUT + IN; x -= ext; w += 2 * ext; }
-      const node = el("rect", {x, y, width: w, height: h, rx: 40, class: "led idle"}, glow);
+      let node;
+      if (soft) {
+        // the viewBox is -200 -200 1400 1020; the ellipse reaches a bit further than the patch
+        const P = 90;
+        node = document.createElement("i");
+        node.style.left = ((x - P + 200) / 14) + "%";
+        node.style.top = ((y - P + 200) / 10.2) + "%";
+        node.style.width = ((w + 2 * P) / 14) + "%";
+        node.style.height = ((h + 2 * P) / 10.2) + "%";
+        node.style.opacity = "0";
+        soft.appendChild(node);
+      } else node = el("rect", {x, y, width: w, height: h, rx: 40, class: "led idle"}, glow);
       glows.push({node, a, b});
     }
     first += n;
@@ -406,12 +428,13 @@ function paintPreview(id, counts, colors) {
   for (const g of p.glows) {
     g.node.classList.toggle("idle", !live);
     const c = live ? hexAvg(colors.slice(g.a, g.b)) : "";
-    g.node.style.fill = c;
+    if (g.node.tagName === "I") g.node.style.background = c ? `radial-gradient(closest-side,${c},${c} 20%,transparent)` : "";
+    else g.node.style.fill = c;
     // a dark part of the screen gives no light: fade its patch out instead of painting a dark
     // blot over the glow of its neighbours
     const m = c && c.match(/\d+/g);
     const lum = m ? Math.max(+m[0], +m[1], +m[2]) / 255 : 0;
-    g.node.style.opacity = live ? (0.62 * Math.min(1, lum / 0.6)).toFixed(2) : "0";
+    g.node.style.opacity = live ? ((g.node.tagName === "I" ? 0.9 : 0.62) * Math.min(1, lum / 0.6)).toFixed(2) : "0";
   }
 }
 function hexAvg(list) {
