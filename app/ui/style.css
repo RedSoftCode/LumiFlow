@@ -528,3 +528,17 @@ body.idle .sbar-glow{opacity:.15}body.idle .sbar-spark{opacity:.1}body.idle .sba
    box: the main preview gets room around the screen), and dark parts of the screen add no dark
    patches to the light (see paintPreview) */
 .stage.hero .preview{max-width:980px}
+
+/* 1.1.2: narrow windows (down to the 860 px minimum) keep the Sync layout side by side: the menu
+   shrinks to its icons and the controls column narrows, instead of stacking the cards over the
+   preview */
+@media (max-width:1100px){
+  .app{grid-template-columns:72px 1fr}
+  .brand b,#nav span,.nav-foot{display:none}.brand{justify-content:center;padding:0}
+  .nav{padding:22px 8px 18px}
+  #nav button{justify-content:center;padding:12px 0}
+  #page-sync:not([hidden]){height:calc(100vh - 84px)}
+  .sync-grid{grid-template-columns:minmax(0,1fr) 260px}
+  .stage.hero{min-height:0}
+  #sbar-sub{display:none}
+}
