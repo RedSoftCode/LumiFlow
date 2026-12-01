@@ -3,6 +3,22 @@
 The desktop app and the board firmware have their own versions. Firmware history:
 [`firmware/CHANGELOG.md`](firmware/CHANGELOG.md).
 
+## 1.1.0
+
+- **New look, after Google's Gemini illustration system** (light as directional gradients, the
+  circle as the base shape, tonal cards):
+  - Dark blue-night background with a soft wash of the screen's colours from the top and the
+    bottom, and very light four-pointed sparkles along the top edge for depth.
+  - The live preview: the screen (deep violet to navy) glows all the way round in the colours
+    of each side, with no gap in the corners, a wide soft light and a faint sparkle texture.
+  - The power button is a blue orb with a thin rainbow rim while syncing, and pulses while the
+    sync starts.
+  - Cards without borders; chosen options are filled blue pills; sliders go from blue to
+    lavender.
+  - The bar at the bottom of *Sync*: light rising from a sharp lit line on its lower edge.
+- The "Live preview" label sits in the corner of its card instead of over the LEDs.
+- Pages start right after the menu: no more empty band on wide windows.
+
 ## 1.0.2
 
 - *Sync* laid out as in the 1.0 design: the live preview on the left, the power button and the

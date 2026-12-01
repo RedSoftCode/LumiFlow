@@ -1,6 +1,6 @@
 [package]
 name = "lumiflow-app"
-version = "1.0.2"
+version = "1.1.0"
 edition = "2021"
 description = "Lumiflow: ambient screen lighting for LED strips (network or USB)"
 license = "MIT"
