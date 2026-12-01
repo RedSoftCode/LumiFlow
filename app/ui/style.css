@@ -522,3 +522,4 @@ body.idle .sbar-glow{opacity:.15}body.idle .sbar-spark{opacity:.1}body.idle .sba
 #page-sync .stage::before,#page-sync .stage::after{z-index:0}
 #page-sync .stage>*{z-index:1}
 .halo .led{opacity:.8}
+.halo .led{opacity:.62}
