@@ -356,17 +356,22 @@ function ensurePreview(id, counts) {
   svg.innerHTML = "";
   const defs = el("defs", {}, svg);
   const f = el("filter", {id: id + "-blur", x: "-50%", y: "-50%", width: "200%", height: "200%"}, defs);
-  el("feGaussianBlur", {stdDeviation: "34"}, f);
-  const clip = el("clipPath", {id: id + "-clip"}, defs);
-  el("rect", {x: 70, y: 70, width: 860, height: 480, rx: 16}, clip);
-  const glowWrap = el("g", {"clip-path": `url(#${id}-clip)`}, svg);
-  const glow = el("g", {filter: `url(#${id}-blur)`, opacity: ".7"}, glowWrap);
-  el("rect", {x: 70, y: 70, width: 860, height: 480, rx: 16, class: "screen", "fill-opacity": ".35"}, svg);
+  el("feGaussianBlur", {stdDeviation: "40"}, f);
+  // the screen itself: deep violet to navy, as in the 1.1 design
+  const sg = el("linearGradient", {id: id + "-scr", x1: "0", y1: "0", x2: "1", y2: "1"}, defs);
+  el("stop", {offset: "0", "stop-color": "#140e26"}, sg);
+  el("stop", {offset: ".55", "stop-color": "#0a101d"}, sg);
+  el("stop", {offset: "1", "stop-color": "#0c1528"}, sg);
+  // 1.1: the light leaves the screen's edges and spreads outwards, all the way round (the
+  // patches of neighbouring sides meet in the corners once blurred)
+  const glow = el("g", {filter: `url(#${id}-blur)`, class: "halo"}, svg);
+  el("rect", {x: 70, y: 70, width: 860, height: 480, rx: 16, class: "screen", style: `fill:url(#${id}-scr)`}, svg);
   const label = el("text", {x: 500, y: 330, class: "scr-label"}, svg);
   label.textContent = "LUMIFLOW";
   // The glow is made of a few patches per side (each the average of its LEDs): blurring one
   // shape per LED was too slow with hundreds of LEDs.
   const rects = segRects(counts), leds = [], glows = [];
+  const OUT = 40, IN = 40, END = 44; // reach outside the screen, and hidden under it
   let first = 0;
   counts.forEach((n, side) => {
     const g = Math.min(n, 8);
@@ -375,15 +380,16 @@ function ensurePreview(id, counts) {
       const part = rects.slice(a, b);
       let x = Math.min(...part.map((r) => r.x)), y = Math.min(...part.map((r) => r.y));
       let w = Math.max(...part.map((r) => r.x + r.w)) - x, h = Math.max(...part.map((r) => r.y + r.h)) - y;
-      if (side === 2) x -= 130;
-      if (side === 3) y -= 130;
-      if (side === 0 || side === 2) w += 130; else h += 130;
-      const node = el("rect", {x, y, width: w, height: h, class: "led idle"}, glow);
+      if (side === 0) { x -= OUT; w += OUT + IN; y -= END; h += 2 * END; }
+      if (side === 2) { x -= IN; w += OUT + IN; y -= END; h += 2 * END; }
+      if (side === 1) { y -= OUT; h += OUT + IN; x -= END; w += 2 * END; }
+      if (side === 3) { y -= IN; h += OUT + IN; x -= END; w += 2 * END; }
+      const node = el("rect", {x, y, width: w, height: h, rx: 18, class: "led idle"}, glow);
       glows.push({node, a, b});
     }
     first += n;
   });
-  for (const r of rects) leds.push(el("rect", {x: r.x, y: r.y, width: r.w, height: r.h, rx: Math.min(8, r.w / 2, r.h / 2), class: "led idle"}, svg));
+  for (const r of rects) leds.push(el("rect", {x: r.x, y: r.y, width: r.w, height: r.h, rx: Math.min(8, r.w / 2, r.h / 2), class: "led led-r idle"}, svg));
   return (previews[id] = {key, leds, glows});
 }
 function paintPreview(id, counts, colors) {
@@ -557,6 +563,7 @@ function renderStatus() {
   $("power-label").textContent = label;
   $("power").classList.toggle("on", st.v === "running" && mode === "sync");
   $("screen-row").hidden = !snap.screen_saved;
+  $("power").classList.toggle("busy-pulse", st.v === "starting");
   // the Gemini-style bar at the bottom of the Sync page: same state, plus the layout in short
   $("sbar-btn").classList.toggle("on", st.v === "running" && mode === "sync");
   $("sbar-btn").setAttribute("aria-label", label || text);

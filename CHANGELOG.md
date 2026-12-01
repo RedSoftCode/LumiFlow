@@ -3,14 +3,21 @@
 The desktop app and the board firmware have their own versions. Firmware history:
 [`firmware/CHANGELOG.md`](firmware/CHANGELOG.md).
 
-## 1.0.3
+## 1.1.0
 
-- *Sync*: the "Live preview" label is back in the corner of its card instead of over the LEDs.
-- The sparkle halo is a ring around the screen in the preview, no longer drawn over it.
-- New background, the same as Focus Core: a wash of colour from the top (the colours of the
-  screen while syncing, violet otherwise) fading into black, under a halftone of small four-pointed sparkles over the top third.
-- Pages start right after the menu: no more empty band on wide windows. *Sync* uses the whole
-  width; the other pages keep a readable width.
+- **New look, after Google's Gemini illustration system** (light as directional gradients, the
+  circle as the base shape, tonal cards):
+  - Dark blue-night background with a soft wash of the screen's colours from the top and the
+    bottom, and very light four-pointed sparkles along the top edge for depth.
+  - The live preview: the screen (deep violet to navy) glows all the way round in the colours
+    of each side, with no gap in the corners, a wide soft light and a faint sparkle texture.
+  - The power button is a blue orb with a thin rainbow rim while syncing, and pulses while the
+    sync starts.
+  - Cards without borders; chosen options are filled blue pills; sliders go from blue to
+    lavender.
+  - The bar at the bottom of *Sync*: light rising from a sharp lit line on its lower edge.
+- The "Live preview" label sits in the corner of its card instead of over the LEDs.
+- Pages start right after the menu: no more empty band on wide windows.
 
 ## 1.0.2
 
