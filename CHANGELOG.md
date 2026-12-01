@@ -3,6 +3,11 @@
 The desktop app and the board firmware have their own versions. Firmware history:
 [`firmware/CHANGELOG.md`](firmware/CHANGELOG.md).
 
+## 1.1.3
+
+- *Sync* preview: the halo is drawn with soft gradients instead of blurred shapes, which left
+  square-edged patches on Linux; the grey disc and the sparkles around it are much quieter.
+
 ## 1.1.2
 
 - Narrow windows: *Sync* keeps the preview and the controls side by side, the menu shrinks to its
