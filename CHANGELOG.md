@@ -3,6 +3,12 @@
 The desktop app and the board firmware have their own versions. Firmware history:
 [`firmware/CHANGELOG.md`](firmware/CHANGELOG.md).
 
+## 1.1.1
+
+- *Sync* preview: the halo is no longer cut off in straight lines (the drawing now leaves room
+  around the screen for the light).
+- Dark parts of the screen no longer put dark blots in the halo: their light fades out instead.
+
 ## 1.1.0
 
 - **New look, after Google's Gemini illustration system** (light as directional gradients, the

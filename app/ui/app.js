@@ -405,8 +405,13 @@ function paintPreview(id, counts, colors) {
   });
   for (const g of p.glows) {
     g.node.classList.toggle("idle", !live);
-    g.node.style.fill = live ? hexAvg(colors.slice(g.a, g.b)) : "";
-    g.node.style.opacity = live ? "" : "0";
+    const c = live ? hexAvg(colors.slice(g.a, g.b)) : "";
+    g.node.style.fill = c;
+    // a dark part of the screen gives no light: fade its patch out instead of painting a dark
+    // blot over the glow of its neighbours
+    const m = c && c.match(/\d+/g);
+    const lum = m ? Math.max(+m[0], +m[1], +m[2]) / 255 : 0;
+    g.node.style.opacity = live ? (0.62 * Math.min(1, lum / 0.6)).toFixed(2) : "0";
   }
 }
 function hexAvg(list) {
